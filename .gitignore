@@ -1,0 +1,28 @@
+# Progress files
+ReverseEngineering.txt
+
+# Virtual environment
+.venv/
+
+# Python bytecode/caches
+__pycache__/
+*.pyc
+*.pyo
+
+# Test/tool caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Packaging artifacts (not produced yet, but standard to exclude)
+*.egg-info/
+dist/
+build/
+
+# Editor/OS cruft
+.vscode/
+.idea/
+*.swp
+.DS_Store
