@@ -5,15 +5,12 @@ DSP FIR Filter Demo — talks the same UART protocol as the original
 Windows-only GUI, so you don't need a Windows VM just to exercise the
 Discovery Kit's pre-loaded FIR+FFT bitstream.
 
-The exact wire protocol, the numeric-format investigation, the implementation
-plan, and everything verified so far are written up in
-[`ReverseEngineering.txt`](ReverseEngineering.txt) — read that first if
-you want the full derivation. This README only covers installing and running
-what's here.
-
-This pass implements the **protocol, DSP, and CLI** layers plus a full test
-suite. There is no GUI yet (that's a follow-up, once the protocol layer has
-been confirmed against real hardware).
+There are two ways to drive it: a headless `cli.py` (protocol/DSP layer,
+built and verified first) and a `gui.py` windowed application (PySide6 +
+pyqtgraph) that mirrors the structure and workflow of the original demo GUI
+— Filter Setting / Filter Input / Filter Output / Text Viewer tabs, a
+Connect/Start workflow, a status bar — without copying Microchip's exact
+icons or branding.
 
 ## INSTALL
 
@@ -29,7 +26,24 @@ source .venv/bin/activate
 python3 -m pip install -r requirements.txt
 ```
 
-`requirements.txt` pulls in `pyserial`, `numpy`, `scipy`, and `pytest`.
+`requirements.txt` pulls in `pyserial`, `numpy`, `scipy`, `pytest` for the
+CLI/tests, plus `PySide6`, `pyqtgraph`, and `pytest-qt` for the GUI.
+
+**GUI-only system dependency:** PySide6 (Qt) needs a handful of system
+shared libraries beyond what `pip` installs, which on Debian/Ubuntu means:
+
+```bash
+sudo apt-get install -y libglib2.0-0 libgl1 libegl1 libxkbcommon0 libdbus-1-3
+```
+
+Without these, `import PySide6` itself fails with something like
+`ImportError: libglib-2.0.so.0: cannot open shared object file`. This also
+affects the test suite as a whole once `pytest-qt` is installed: pytest-qt
+tries to import a Qt binding as soon as pytest starts (before it even knows
+which tests you asked for), so a missing library there will crash the
+*entire* `pytest` run, not just the GUI tests. If you need to run the
+non-GUI tests before installing these libraries, disable the plugin
+explicitly: `pytest -p no:pytest-qt tests/test_protocol.py tests/test_dsp.py`.
 
 Use `python3 -m pip install ...` rather than a bare `pip install ...`. On
 some systems `pip` on your `PATH` resolves to a *different* interpreter's
@@ -68,10 +82,20 @@ anything below — everything assumes the venv is active.
 pytest tests -v
 ```
 
-15 tests, all hardware-free — `tests/test_protocol.py` exercises the wire
-protocol against an in-process mock FPGA (`an5165/mock_fpga.py`), and
-`tests/test_dsp.py` covers filter design, signal generation, quantization,
-and the integer-exact reference model.
+20 tests, all hardware-free (and display-free — none of them open a real
+window) — `tests/test_protocol.py` exercises the wire protocol against an
+in-process mock FPGA (`an5165/mock_fpga.py`), `tests/test_dsp.py` covers
+filter design, signal generation, quantization, and the integer-exact
+reference model, and `tests/test_gui_worker.py` covers the GUI's background
+worker (`an5165/gui/worker.py`) using `pytest-qt`'s `qtbot` fixture.
+
+If you're on a machine with no display at all (like this project's own dev
+sandbox), run the whole suite under Qt's offscreen platform plugin so
+`test_gui_worker.py` doesn't need a real one:
+
+```bash
+QT_QPA_PLATFORM=offscreen pytest tests -v
+```
 
 ### CLI options (`cli.py`)
 
@@ -92,7 +116,7 @@ python cli.py [-h] [--mock] [--port PORT]
 | `--high HIGH` | `20e6` | High cutoff frequency, Hz (**required** for `bandpass`/`bandstop` — omitting it raises an error). |
 | `--f1 F1` | `5e6` | First test-tone frequency, Hz, for the generated input signal. |
 | `--f2 F2` | `50e6` | Second test-tone frequency, Hz, for the generated input signal. |
-| `--amplitude AMPLITUDE` | `0.25` | Test-signal amplitude as a fraction of full scale (0–1). Keep this comfortably below 1.0 to avoid `int16` overflow during quantization (see the numeric-format notes in `ReverseEngineering.txt`). |
+| `--amplitude AMPLITUDE` | `0.25` | Test-signal amplitude as a fraction of full scale (0–1). Keep this comfortably below 1.0 to avoid `int16` overflow during quantization (see the numeric-format notes). |
 
 The filter is always 63 taps (`an5165.protocol.N_COEFFS`) and the test signal
 is always 1024 samples (`an5165.protocol.N_SAMPLES`) — those two counts are
@@ -148,10 +172,61 @@ model (there's nothing to compare against outside a real chip) — it just
 prints `Run complete.` followed by the first five values of `fir_out`,
 `fft_re`, and `fft_im`.
 
-**Before trusting real-hardware numbers**, read the "TWO OPEN ASSUMPTIONS"
-section of `ReverseEngineering.txt`: the exact 63-coefficient-to-127-tap
-mapping and which 256 of the 1024 FIR samples feed the FFT are both
-unconfirmed against actual hardware. If real output looks structurally
-plausible (e.g. a lowpass filter visibly attenuates the higher of the two
-test tones) but doesn't bit-match `reference_fir_fft()`, that's expected
-until those two assumptions are calibrated against a real capture.
+## Running the GUI
+
+```bash
+python3 gui.py
+```
+
+This opens a window with a top bar (port selector, **Connect**, **Start**)
+and four tabs, mirroring the original demo GUI's layout without copying its
+icons/branding:
+
+1. **Filter Setting** — choose a filter type and cutoff(s), click
+   **Generate Filter**; the Filter Response and Filter Coefficients plots
+   update immediately (this is a local design-time preview — nothing is
+   sent to hardware yet).
+2. **Filter Input** — choose a sampling frequency, two test-tone
+   frequencies, and an amplitude, click **Generate Signal**; the time-domain
+   signal and its local FFT preview update immediately (also local, no
+   hardware involved yet).
+3. **Filter Output** — stays empty until you actually run against a
+   link (see workflow below); then shows the returned FIR output and its
+   FFT magnitude.
+4. **Text Viewer** — a 4-column table of raw values (coefficients, input
+   samples, output samples, output FFT magnitude), populated after a run.
+
+**Workflow**, same order as the original GUI:
+
+1. Pick a port in the top-left dropdown — either a real device (e.g.
+   `/dev/ttyACM0`, auto-listed if connected) or **"Mock (no hardware)"** to
+   run entirely against the same in-process mock FPGA the CLI's `--mock`
+   uses, with no board required. You can also type a port manually (the
+   dropdown is editable) if yours isn't auto-detected.
+2. Click **Connect**. The status bar at the bottom updates from
+   `None | None | Disconnected` to `<port> | 115200 | Connected` (or shows
+   an error dialog if the connection failed). Click it again (now labeled
+   **Disconnect**) to close the link.
+3. Go to **Filter Setting** and click **Generate Filter**; go to
+   **Filter Input** and click **Generate Signal**. Both must be done at
+   least once before starting a run.
+4. Click **Start**. This sends the currently-generated coefficients and
+   signal over the link and populates the **Filter Output** and
+   **Text Viewer** tabs when the result comes back. `Start` is disabled
+   while a run is in flight and while disconnected.
+
+All serial I/O runs on a background thread (`an5165/gui/worker.py`) so the
+window never freezes while waiting on the link; errors surface as a dialog
+and in the status bar rather than crashing the app.
+
+### Running the GUI with no display at all
+
+If you're testing on a headless machine (no X server / Wayland at all,
+like this project's own dev sandbox), Qt's offscreen platform plugin lets
+the app run without a real display -- useful for smoke-testing that it
+still starts up and completes a mock run, though obviously you won't see
+anything:
+
+```bash
+QT_QPA_PLATFORM=offscreen python3 gui.py
+```

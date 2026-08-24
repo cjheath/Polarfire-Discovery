@@ -22,7 +22,7 @@ wiring, not guesswork.
 from __future__ import annotations
 
 import numpy as np
-from scipy.signal import firwin
+from scipy.signal import firwin, freqz
 
 from .protocol import N_COEFFS, N_FFT, N_FIR_OUT, N_SAMPLES
 
@@ -69,6 +69,36 @@ def generate_signal(fs: float, n_samples: int, f1_hz: float, f2_hz: float,
     """Two-tone test signal, mirroring the GUI's Filter Input Signal Generation tab."""
     t = np.arange(n_samples) / fs
     return amplitude * (np.sin(2 * np.pi * f1_hz * t) + np.sin(2 * np.pi * f2_hz * t))
+
+
+def frequency_response(coeffs_f: np.ndarray, fs: float, n: int = 512):
+    """Filter frequency response, for the GUI's "Filter Response" plot.
+
+    Returns (freqs_hz[n], magnitude_db[n]) for the *pre-quantization* float
+    coefficients -- this is a design-time preview, not something read back
+    from hardware. magnitude_db is clamped at -120 dB to keep deep nulls
+    (log(0)) from producing -inf.
+    """
+    w, h = freqz(np.asarray(coeffs_f, dtype=np.float64), worN=n, fs=fs)
+    magnitude_db = 20 * np.log10(np.maximum(np.abs(h), 1e-6))
+    return w, np.maximum(magnitude_db, -120.0)
+
+
+def fft_magnitude(x_f: np.ndarray, fs: float):
+    """Local (host-computed) spectrum preview of a real-valued signal.
+
+    Used for the GUI's Filter Input tab, which previews the input signal's
+    spectrum independently of the hardware/mock FFT of the *filtered*
+    output shown in the Filter Output tab (the original GUI's "Filter Input
+    Signal FFT" plot works the same way -- a host-side preview, not a
+    round-trip through the device).
+
+    Returns (freqs_hz, magnitude) via a real FFT (numpy.fft.rfft).
+    """
+    x = np.asarray(x_f, dtype=np.float64)
+    spectrum = np.fft.rfft(x)
+    freqs = np.fft.rfftfreq(len(x), d=1.0 / fs)
+    return freqs, np.abs(spectrum)
 
 
 def quantize(x: np.ndarray, scale: int = SCALE) -> np.ndarray:

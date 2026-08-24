@@ -1,0 +1,115 @@
+"""Filter Setting tab: design a filter and preview its response/coefficients."""
+
+from __future__ import annotations
+
+import numpy as np
+import pyqtgraph as pg
+from PySide6.QtCore import Signal
+from PySide6.QtWidgets import (
+    QComboBox,
+    QDoubleSpinBox,
+    QFormLayout,
+    QHBoxLayout,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
+
+from .. import dsp
+from ..protocol import N_COEFFS
+
+_BANDED_KINDS = ("bandpass", "bandstop")
+
+
+class FilterSettingTab(QWidget):
+    """Mirrors the original GUI's "Filter Generation" panel + Filter Graphs."""
+
+    error = Signal(str)
+    generated = Signal()
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self._coeffs_f: np.ndarray | None = None
+        self._coeffs_i16: np.ndarray | None = None
+
+        self.filter_type = QComboBox()
+        self.filter_type.addItems(["lowpass", "highpass", "bandpass", "bandstop"])
+        self.filter_type.currentTextChanged.connect(self._update_high_enabled)
+
+        self.filter_window = QComboBox()
+        self.filter_window.addItems(["Rectangle"])  # only window design_filter() supports
+
+        self.fs_mhz = _mhz_spinbox(200.0)
+        self.low_mhz = _mhz_spinbox(10.0)
+        self.high_mhz = _mhz_spinbox(20.0)
+
+        self.generate_btn = QPushButton("Generate Filter")
+        self.generate_btn.clicked.connect(self._on_generate)
+
+        form = QFormLayout()
+        form.addRow("Filter Type:", self.filter_type)
+        form.addRow("Filter Window:", self.filter_window)
+        form.addRow("Sampling Frequency (MHz):", self.fs_mhz)
+        form.addRow("Low Cut-off Frequency (MHz):", self.low_mhz)
+        form.addRow("High Cut-off Frequency (MHz):", self.high_mhz)
+        form.addRow(f"Filter Taps: {N_COEFFS}", self.generate_btn)
+
+        self.response_plot = pg.PlotWidget(title="Filter Response")
+        self.response_plot.setLabel("bottom", "Frequency", units="Hz")
+        self.response_plot.setLabel("left", "Magnitude", units="dB")
+
+        self.coeff_plot = pg.PlotWidget(title="Filter Coefficients")
+        self.coeff_plot.setLabel("bottom", "Tap index")
+        self.coeff_plot.setLabel("left", "Value (int16)")
+
+        plots = QVBoxLayout()
+        plots.addWidget(self.response_plot)
+        plots.addWidget(self.coeff_plot)
+
+        layout = QHBoxLayout(self)
+        layout.addLayout(form, stretch=0)
+        layout.addLayout(plots, stretch=1)
+
+        self._update_high_enabled(self.filter_type.currentText())
+
+    def _update_high_enabled(self, kind: str) -> None:
+        self.high_mhz.setEnabled(kind in _BANDED_KINDS)
+
+    def _on_generate(self) -> None:
+        kind = self.filter_type.currentText()
+        fs = self.fs_mhz.value() * 1e6
+        low = self.low_mhz.value() * 1e6
+        high = self.high_mhz.value() * 1e6 if kind in _BANDED_KINDS else None
+        try:
+            coeffs_f = dsp.design_filter(kind, fs, low, high)
+            coeffs_i16 = dsp.quantize(coeffs_f)
+        except ValueError as exc:
+            self.error.emit(str(exc))
+            return
+
+        self._coeffs_f = coeffs_f
+        self._coeffs_i16 = coeffs_i16
+
+        freqs, mag_db = dsp.frequency_response(coeffs_f, fs)
+        self.response_plot.clear()
+        self.response_plot.plot(freqs, mag_db, pen="c")
+
+        self.coeff_plot.clear()
+        self.coeff_plot.plot(
+            np.arange(N_COEFFS), coeffs_i16.astype(np.float64), pen="y", symbol="o", symbolSize=4
+        )
+
+        self.generated.emit()
+
+    def get_quantized(self) -> np.ndarray | None:
+        """Returns the 63 quantized int16 coefficients, or None if not yet generated."""
+        return self._coeffs_i16
+
+
+def _mhz_spinbox(default: float) -> QDoubleSpinBox:
+    box = QDoubleSpinBox()
+    box.setRange(0.0, 1_000_000.0)
+    box.setDecimals(3)
+    box.setSuffix(" MHz")
+    box.setValue(default)
+    return box
