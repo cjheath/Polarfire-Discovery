@@ -202,15 +202,16 @@ icons/branding:
    `/dev/ttyACM0`, auto-listed if connected) or **"Mock (no hardware)"** to
    run entirely against the same in-process mock FPGA the CLI's `--mock`
    uses, with no board required. You can also type a port manually (the
-   dropdown is editable) if yours isn't auto-detected.
+   dropdown is editable) if yours isn't auto-detected. The syntax for a
+   port discovered using libusb is "ftdi://0x1514:0x2008/4"
 2. Click **Connect**. The status bar at the bottom updates from
    `None | None | Disconnected` to `<port> | 115200 | Connected` (or shows
    an error dialog if the connection failed). Click it again (now labeled
    **Disconnect**) to close the link.
-3. Go to **Filter Setting** and click **Generate Filter**; go to
-   **Filter Input** and click **Generate Signal**. Both must be done at
-   least once before starting a run.
-4. Click **Start**. This sends the currently-generated coefficients and
+3. Go to **Filter Setting** and click **Generate Filter**;
+4. Go to **Filter Input** and click **Generate Signal**. Both must be done
+   at least once before starting a run.
+5. Click **Start**. This sends the currently-generated coefficients and
    signal over the link and populates the **Filter Output** and
    **Text Viewer** tabs when the result comes back. `Start` is disabled
    while a run is in flight and while disconnected.

@@ -1,4 +1,5 @@
 pyserial>=3.5
+# pyftdi>=0.55  # optional: only needed for --port ftdi://... (libusb access, requires libusb installed)
 numpy>=1.24
 scipy>=1.10
 pytest>=7.0

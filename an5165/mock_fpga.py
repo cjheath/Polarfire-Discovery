@@ -13,6 +13,8 @@ import threading
 
 import numpy as np
 
+from .protocol import N_COEFFS, N_FFT, N_FIR_OUT, N_SAMPLES
+
 _CONNECT_REQ = 0x39
 _CONNECT_ACK = 0x46
 _RUN_REQ = 0x68
@@ -20,17 +22,12 @@ _RUN_ACK = 0x61
 _COEFFS_DONE = 0x72
 _SAMPLES_DONE = 0x69
 
-_N_COEFFS = 63
-_N_SAMPLES = 1024
-_N_FIR_OUT = 1024
-_N_FFT = 256
-
 
 def _zero_response(coeffs: np.ndarray, samples: np.ndarray):
     return (
-        np.zeros(_N_FIR_OUT, dtype=np.int16),
-        np.zeros(_N_FFT, dtype=np.int16),
-        np.zeros(_N_FFT, dtype=np.int16),
+        np.zeros(N_FIR_OUT, dtype=np.int16),
+        np.zeros(N_FFT, dtype=np.int16),
+        np.zeros(N_FFT, dtype=np.int16),
     )
 
 
@@ -87,11 +84,11 @@ class MockFPGA:
                     raise ProtocolViolation(f"expected run req 0x{_RUN_REQ:02X}, got 0x{b[0]:02X}")
                 self._write(bytes([_RUN_ACK]))
 
-                coeff_bytes = self._read_exact(_N_COEFFS * 2)
+                coeff_bytes = self._read_exact(N_COEFFS * 2)
                 coeffs = np.frombuffer(coeff_bytes, dtype=">i2").astype(np.int16)
                 self._write(bytes([_COEFFS_DONE]))
 
-                sample_bytes = self._read_exact(_N_SAMPLES * 2)
+                sample_bytes = self._read_exact(N_SAMPLES * 2)
                 samples = np.frombuffer(sample_bytes, dtype=">i2").astype(np.int16)
                 self._write(bytes([_SAMPLES_DONE]))
 
@@ -114,7 +111,7 @@ class ProtocolViolation(Exception):
     """Raised inside MockFPGA if the host sends something it doesn't expect."""
 
 
-def open_mock_link(response_fn=None, timeout: float = 2.0):
+def open_mock_link(response_fn=None, timeout: float = 2.0, log=None):
     """Create a connected (AN5165Link, MockFPGA, serial.Serial) triple for tests.
 
     Caller is responsible for calling ser.close() and fpga.stop() when done
@@ -137,22 +134,23 @@ def open_mock_link(response_fn=None, timeout: float = 2.0):
     fpga = MockFPGA(master_fd, response_fn=response_fn)
     fpga.start()
 
-    link = AN5165Link(ser)
+    link = AN5165Link(ser, log=log)
     return link, fpga, ser
 
 
 class MockLink:
     """Context manager wrapping open_mock_link() for convenient use in tests."""
 
-    def __init__(self, response_fn=None, timeout: float = 2.0):
+    def __init__(self, response_fn=None, timeout: float = 2.0, log=None):
         self._response_fn = response_fn
         self._timeout = timeout
+        self._log = log
         self.link = None
         self.fpga = None
         self._ser = None
 
     def __enter__(self) -> "AN5165Link":
-        self.link, self.fpga, self._ser = open_mock_link(self._response_fn, self._timeout)
+        self.link, self.fpga, self._ser = open_mock_link(self._response_fn, self._timeout, self._log)
         return self.link
 
     def __exit__(self, exc_type, exc, tb) -> None:

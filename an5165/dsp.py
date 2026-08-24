@@ -1,17 +1,50 @@
 """Filter/signal design, int16 quantization, and a software reference model.
 
-Two things in here are OPEN ASSUMPTIONS, not confirmed facts (see
-../ReverseEngineering.txt for the full derivation and caveats), because
-they can't be resolved without a real Discovery Kit to calibrate against:
+FIR is fully resolved and BIT-EXACT against real hardware (see below). FFT
+is a genuinely UNRESOLVED open question -- not just unconfirmed, but
+extensively tested against real hardware and NOT determined, despite
+several rounds of probing (full derivation, everything ruled out, and why,
+is in ../ReverseEngineering.txt). Summary: using a real (non-periodic
+random-noise) test signal for proper discriminating power, none of the
+following came anywhere close to matching real hardware's FFT output:
+  - a plain contiguous 256-sample window of fir_out, at ANY of the 769
+    possible offsets (best relative_std ~0.28-0.30, not the near-0 a real
+    match would show)
+  - the same, using the FULL-PRECISION (untruncated) FIR accumulator value
+    instead of the 16-bit fir_out read back over UART
+  - a contiguous window of the raw (pre-filter) input samples
+  - decimation (every 4th sample)
+  - bit-reversed bin order, or a conjugate/sign-convention flip
+  - circular rotation of the best-matching windows (checked via a
+    magnitude-ONLY metric, which a pure rotation wouldn't affect at all --
+    still ~0.28, ruling this out too)
+FILTERCONTROL_FSM.v gives a real structural clue (FFT_I_VALID asserts once
+FIR_WR_ADDR==127==N_TAPS, i.e. once the FIR's history is fully populated,
+and stays asserted for the rest of the 1024-sample input stream rather than
+just 256 cycles -- suggesting a circular/continuously-overwritten buffer),
+but resolving this further needs information not available from the RTL we
+have: CoreFFT's exact SmartDesign netlist wiring and its internal (closed
+IP core) timing/rounding behavior. FFT_INPUT_SLICE below is left at the
+original doc-inferred guess (first 256 samples) as a neutral placeholder,
+not a validated value -- don't trust reference_fir_fft()'s FFT output
+against real hardware; only its FIR output is meaningful for that.
 
-  1. How the 63 wire-format coefficients map onto the "127-tap" filter the
-     app note describes. We do NOT assume any tap-mirroring/symmetry here --
-     reference_fir_fft() treats the 63 values as a plain 63-tap FIR kernel.
-     If real hardware is exploiting CoreFIR_PF's symmetric-coefficient
-     optimization to reconstruct a longer kernel, this reference will not
-     match hardware output and this mapping needs correcting.
-  2. Which 256 of the 1024 FIR output samples feed the 256-point CoreFFT.
-     We assume the first 256. This also needs confirming against hardware.
+(FIR-side questions, both resolved bit-exactly against real hardware:
+  - The wire-format coefficient count and tap-mirroring: UART_IF.v's
+    COEF_WADDR reset value (0xFF) and its pre-increment compare-to-0x3E
+    transition check mean the FSM only reaches COEF_W_LAST after the 64th
+    coefficient write, not the 63rd. So the wire carries N_COEFFS=64 unique
+    values -- the center tap plus 63 mirrored pairs of a symmetric 127-tap
+    filter -- and both design_filter() and reference_fir_fft() below mirror
+    accordingly. Confirmed empirically on a real Discovery Kit: sending a
+    single nonzero coefficient at wire index k, in turn for each of the 64
+    positions, showed it lands on exactly output samples (PIPELINE_DELAY+k,
+    PIPELINE_DELAY+126-k) -- exactly h[t]=h[126-t] mirroring.
+  - There's a fixed PIPELINE_DELAY=47-sample latency before any FIR output
+    appears at all (measured the same way: an impulse response is otherwise
+    zero everywhere outside samples 47..173). This is a hardware pipeline
+    depth, not a DSP/scaling detail -- undocumented anywhere, only found by
+    testing.)
 
 Everything else here (the int16 quantization scale, and the >> 14 bit-slice
 CoreFIR_PF's full-precision output is truncated through) comes directly from
@@ -37,31 +70,47 @@ SCALE = 2**14
 #: bitstream -- not a free parameter.
 FIRO_SHIFT = 14
 
+#: Fixed hardware pipeline latency (in samples) between the input stream and
+#: the first valid FIR output sample -- measured empirically on real
+#: hardware via impulse response (see module docstring), not documented
+#: anywhere. Constant regardless of filter/signal content.
+PIPELINE_DELAY = 47
+
 #: Which of the 1024 FIR output samples are handed to the 256-point FFT.
-#: ASSUMPTION (see module docstring) -- unconfirmed against real hardware.
+#: UNRESOLVED (see module docstring) -- extensively tested against real
+#: hardware and NOT determined. Left at the original doc-inferred guess
+#: (first 256 samples) as a neutral placeholder; don't trust this module's
+#: FFT output against real hardware.
 FFT_INPUT_SLICE = slice(0, N_FFT)
+
+#: Full symmetric filter length. UART_IF.v only carries the N_COEFFS unique
+#: values (center tap + mirrored pairs); see module docstring.
+N_TAPS = 2 * N_COEFFS - 1
 
 
 def design_filter(kind: str, fs: float, low_hz: float, high_hz: float | None = None,
-                   numtaps: int = N_COEFFS) -> np.ndarray:
+                   numtaps: int = N_TAPS) -> np.ndarray:
     """Design a linear-phase FIR filter, mirroring the GUI's Filter Settings tab.
 
     kind: one of "lowpass", "highpass", "bandpass", "bandstop".
     Uses a rectangular (boxcar) window to match the GUI's default "Rectangle"
-    window setting. Returns numtaps float64 coefficients (unit DC/passband
-    gain, not yet quantized).
+    window setting. numtaps is the full symmetric filter length (127 by
+    default); returns only the first N_COEFFS (64) taps -- the center tap
+    and one mirrored half -- since that's all UART_IF.v reads off the wire.
     """
     nyq = fs / 2.0
     if kind == "lowpass":
-        return firwin(numtaps, low_hz / nyq, window="boxcar", pass_zero=True)
-    if kind == "highpass":
-        return firwin(numtaps, low_hz / nyq, window="boxcar", pass_zero=False)
-    if kind in ("bandpass", "bandstop"):
+        taps = firwin(numtaps, low_hz / nyq, window="boxcar", pass_zero=True)
+    elif kind == "highpass":
+        taps = firwin(numtaps, low_hz / nyq, window="boxcar", pass_zero=False)
+    elif kind in ("bandpass", "bandstop"):
         if high_hz is None:
             raise ValueError(f"{kind} filter requires high_hz")
         pass_zero = kind == "bandstop"
-        return firwin(numtaps, [low_hz / nyq, high_hz / nyq], window="boxcar", pass_zero=pass_zero)
-    raise ValueError(f"unknown filter kind: {kind!r}")
+        taps = firwin(numtaps, [low_hz / nyq, high_hz / nyq], window="boxcar", pass_zero=pass_zero)
+    else:
+        raise ValueError(f"unknown filter kind: {kind!r}")
+    return taps[:N_COEFFS]
 
 
 def generate_signal(fs: float, n_samples: int, f1_hz: float, f2_hz: float,
@@ -138,8 +187,16 @@ def reference_fir_fft(coeffs_i16: np.ndarray, samples_i16: np.ndarray,
     if samples.shape != (N_SAMPLES,):
         raise ValueError(f"samples must have shape ({N_SAMPLES},), got {samples.shape}")
 
-    full = np.convolve(samples, coeffs, mode="full")  # int64, no overflow risk here
-    fir_full_precision = full[:N_FIR_OUT]  # causal, same-length-as-input convolution
+    # coeffs is the center tap + one mirrored half (N_COEFFS values); rebuild
+    # the full N_TAPS-length symmetric kernel the way CoreFIR_PF does in
+    # hardware before convolving.
+    full_coeffs = np.concatenate([coeffs, coeffs[-2::-1]])
+    full = np.convolve(samples, full_coeffs, mode="full")  # int64, no overflow risk here
+    # Real hardware doesn't emit the first valid sample until PIPELINE_DELAY
+    # samples in (measured via impulse response); shift our causal
+    # convolution the same way so the two line up sample-for-sample.
+    delayed = np.concatenate([np.zeros(PIPELINE_DELAY, dtype=full.dtype), full])
+    fir_full_precision = delayed[:N_FIR_OUT]  # causal, same-length-as-input convolution
     fir_out = np.right_shift(fir_full_precision, shift)
     fir_out = np.clip(fir_out, -32768, 32767).astype(np.int16)
 
