@@ -30,7 +30,7 @@ def build_args() -> argparse.Namespace:
                    "serial driver (needs the pyftdi package; ignored with --mock)")
     p.add_argument("--filter", default="lowpass",
                    choices=["lowpass", "highpass", "bandpass", "bandstop"])
-    p.add_argument("--fs", type=float, default=200e6, help="sampling frequency, Hz")
+    p.add_argument("--fs", type=float, default=250e6, help="sampling frequency, Hz")
     p.add_argument("--low", type=float, default=10e6, help="low cutoff, Hz")
     p.add_argument("--high", type=float, default=20e6,
                    help="high cutoff, Hz (band* filters only)")
@@ -76,24 +76,22 @@ def main() -> int:
         source = "hardware"
         print("Run complete.")
 
-    # Compare FIR against the software reference model -- for --mock this
-    # only exercises the plumbing (the mock's response IS the reference
-    # model); for real hardware this is a genuine independent check, and
-    # it's bit-exact (see dsp.py). FFT_INPUT_SLICE is an unresolved open
-    # question (see dsp.py's module docstring / ReverseEngineering.txt for
-    # everything that was tried), so reference_fir_fft()'s FFT output isn't
-    # validated against real hardware -- there's nothing meaningful to check
-    # fft_re/fft_im against yet, so it's reported but not gated on.
-    exp_fir, _, _, exp_scale_exp = dsp.reference_fir_fft(coeffs_i16, samples_i16)
-    if not np.array_equal(fir_out, exp_fir):
+    # Compare against the software reference model. The FIR is checked from
+    # FIR_HISTORY_SPAN on, where it no longer depends on the previous run. The
+    # FFT is checked against the fir_out the device returned, so a board that
+    # still holds an earlier run's samples passes too. In --mock mode both
+    # sides come from the same model, so this only exercises the plumbing.
+    exp_fir, _, _, _ = dsp.reference_fir_fft(coeffs_i16, samples_i16)
+    settled = slice(dsp.FIR_HISTORY_SPAN, None)
+    if not np.array_equal(fir_out[settled], exp_fir[settled]):
         print(f"MISMATCH ({source}): FIR output does not match reference model", file=sys.stderr)
         return 1
-    if source == "mock":
-        print(f"OK ({source}): FIR and FFT match the software reference model "
-              f"(fft_scale_exp={exp_scale_exp})")
-    else:
-        print(f"OK ({source}): FIR matches the software reference model exactly. "
-              f"FFT output NOT verified against hardware (see dsp.py docstring).")
+    exp_re, exp_im, exp_scale_exp = dsp.reference_fft(fir_out)
+    if not (np.array_equal(fft_re, exp_re) and np.array_equal(fft_im, exp_im)):
+        print(f"MISMATCH ({source}): FFT output does not match reference model", file=sys.stderr)
+        return 1
+    print(f"OK ({source}): FIR (from sample {dsp.FIR_HISTORY_SPAN}) and FFT match the "
+          f"software reference model (fft_scale_exp={exp_scale_exp})")
 
     print(f"filter={args.filter} taps={len(coeffs_i16)} "
           f"fir_out[:5]={fir_out[:5].tolist()} "

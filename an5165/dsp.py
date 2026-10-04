@@ -1,55 +1,26 @@
 """Filter/signal design, int16 quantization, and a software reference model.
 
-FIR is fully resolved and BIT-EXACT against real hardware (see below). FFT
-is a genuinely UNRESOLVED open question -- not just unconfirmed, but
-extensively tested against real hardware and NOT determined, despite
-several rounds of probing (full derivation, everything ruled out, and why,
-is in ../ReverseEngineering.txt). Summary: using a real (non-periodic
-random-noise) test signal for proper discriminating power, none of the
-following came anywhere close to matching real hardware's FFT output:
-  - a plain contiguous 256-sample window of fir_out, at ANY of the 769
-    possible offsets (best relative_std ~0.28-0.30, not the near-0 a real
-    match would show)
-  - the same, using the FULL-PRECISION (untruncated) FIR accumulator value
-    instead of the 16-bit fir_out read back over UART
-  - a contiguous window of the raw (pre-filter) input samples
-  - decimation (every 4th sample)
-  - bit-reversed bin order, or a conjugate/sign-convention flip
-  - circular rotation of the best-matching windows (checked via a
-    magnitude-ONLY metric, which a pure rotation wouldn't affect at all --
-    still ~0.28, ruling this out too)
-FILTERCONTROL_FSM.v gives a real structural clue (FFT_I_VALID asserts once
-FIR_WR_ADDR==127==N_TAPS, i.e. once the FIR's history is fully populated,
-and stays asserted for the rest of the 1024-sample input stream rather than
-just 256 cycles -- suggesting a circular/continuously-overwritten buffer),
-but resolving this further needs information not available from the RTL we
-have: CoreFFT's exact SmartDesign netlist wiring and its internal (closed
-IP core) timing/rounding behavior. FFT_INPUT_SLICE below is left at the
-original doc-inferred guess (first 256 samples) as a neutral placeholder,
-not a validated value -- don't trust reference_fir_fft()'s FFT output
-against real hardware; only its FIR output is meaningful for that.
+The FIR and the FFT are both bit-exact against real hardware.
 
-(FIR-side questions, both resolved bit-exactly against real hardware:
-  - The wire-format coefficient count and tap-mirroring: UART_IF.v's
-    COEF_WADDR reset value (0xFF) and its pre-increment compare-to-0x3E
-    transition check mean the FSM only reaches COEF_W_LAST after the 64th
-    coefficient write, not the 63rd. So the wire carries N_COEFFS=64 unique
-    values -- the center tap plus 63 mirrored pairs of a symmetric 127-tap
-    filter -- and both design_filter() and reference_fir_fft() below mirror
-    accordingly. Confirmed empirically on a real Discovery Kit: sending a
-    single nonzero coefficient at wire index k, in turn for each of the 64
-    positions, showed it lands on exactly output samples (PIPELINE_DELAY+k,
-    PIPELINE_DELAY+126-k) -- exactly h[t]=h[126-t] mirroring.
-  - There's a fixed PIPELINE_DELAY=47-sample latency before any FIR output
-    appears at all (measured the same way: an impulse response is otherwise
-    zero everywhere outside samples 47..173). This is a hardware pipeline
-    depth, not a DSP/scaling detail -- undocumented anywhere, only found by
-    testing.)
+FIR: UART_IF.v carries N_COEFFS=64 unique coefficients -- the center tap plus
+63 mirrored pairs of a symmetric 127-tap filter. A coefficient sent at wire
+index k lands on output samples PIPELINE_DELAY+k and PIPELINE_DELAY+126-k. The
+first valid output appears PIPELINE_DELAY=47 samples after its input. The FIR
+keeps its delay line between runs, so the first FIR_HISTORY_SPAN outputs of a
+run depend on the last samples of the previous run; reference_fir_fft() takes
+them as previous_samples. Outputs below PIPELINE_DELAY are the previous run's
+pipeline tail, which the model approximates with the new coefficients.
 
-Everything else here (the int16 quantization scale, and the >> 14 bit-slice
-CoreFIR_PF's full-precision output is truncated through) comes directly from
-reading the CoreFIR_PF/CoreFFT IP user guides and AN5165's SmartDesign
-wiring, not guesswork.
+FFT: CoreFFT reads fir_out[FFT_INPUT_SLICE], the 16-bit values you read back
+over UART, not the full-precision FIR sum. an5165.corefft models the transform.
+The UART returns its bins rotated by FFT_READBACK_OFFSET: out[i] is bin
+(i + 1) % 256, so DC arrives last.
+
+The FIR output is FIRO[29:14], a bit-slice of the 48-bit sum: results outside
+int16 wrap around instead of saturating.
+
+The quantization scale and the >> FIRO_SHIFT bit-slice come from the
+CoreFIR_PF/CoreFFT user guides and AN5165's SmartDesign wiring.
 """
 
 from __future__ import annotations
@@ -57,6 +28,7 @@ from __future__ import annotations
 import numpy as np
 from scipy.signal import firwin, freqz
 
+from . import corefft
 from .protocol import N_COEFFS, N_FFT, N_FIR_OUT, N_SAMPLES
 
 #: Fixed-point scale: real-valued coefficients/samples are multiplied by this
@@ -76,16 +48,18 @@ FIRO_SHIFT = 14
 #: anywhere. Constant regardless of filter/signal content.
 PIPELINE_DELAY = 47
 
-#: Which of the 1024 FIR output samples are handed to the 256-point FFT.
-#: UNRESOLVED (see module docstring) -- extensively tested against real
-#: hardware and NOT determined. Left at the original doc-inferred guess
-#: (first 256 samples) as a neutral placeholder; don't trust this module's
-#: FFT output against real hardware.
-FFT_INPUT_SLICE = slice(0, N_FFT)
+#: The 256 FIR output samples handed to the 256-point FFT.
+FFT_INPUT_SLICE = slice(128, 128 + N_FFT)
+
+#: UART bin i carries FFT bin (i + FFT_READBACK_OFFSET) % N_FFT.
+FFT_READBACK_OFFSET = 1
 
 #: Full symmetric filter length. UART_IF.v only carries the N_COEFFS unique
 #: values (center tap + mirrored pairs); see module docstring.
 N_TAPS = 2 * N_COEFFS - 1
+
+#: FIR outputs below this index depend on the previous run's samples.
+FIR_HISTORY_SPAN = PIPELINE_DELAY + N_TAPS - 1
 
 
 def design_filter(kind: str, fs: float, low_hz: float, high_hz: float | None = None,
@@ -163,22 +137,32 @@ def dequantize(x: np.ndarray, scale: int = SCALE) -> np.ndarray:
     return np.asarray(x, dtype=np.float64) / scale
 
 
+def reference_fft(fir_out_i16: np.ndarray):
+    """Return (fft_re_i16[256], fft_im_i16[256], n_scaled) the hardware sends for fir_out.
+
+    fir_out_i16 is the 1024 FIR output samples. The bins come back in UART
+    order, rotated by FFT_READBACK_OFFSET. n_scaled counts the FFT stages that
+    scaled by 1/2.
+    """
+    fir_out = np.asarray(fir_out_i16)
+    if fir_out.shape != (N_FIR_OUT,):
+        raise ValueError(f"fir_out must have shape ({N_FIR_OUT},), got {fir_out.shape}")
+    re, im, n_scaled = corefft.transform(fir_out[FFT_INPUT_SLICE])
+    return (np.roll(re, -FFT_READBACK_OFFSET), np.roll(im, -FFT_READBACK_OFFSET), n_scaled)
+
+
 def reference_fir_fft(coeffs_i16: np.ndarray, samples_i16: np.ndarray,
-                       shift: int = FIRO_SHIFT):
-    """Integer-exact software model of the FIR stage, plus a best-effort FFT model.
+                       shift: int = FIRO_SHIFT, previous_samples: np.ndarray | None = None):
+    """Integer-exact software model of the FIR and FFT stages.
 
-    The FIR portion is expected to be bit-exact against real hardware (both
-    are plain integer MACC + a fixed right-shift, per the CoreFIR_PF guide --
-    it applies no adaptive scaling at all). The FFT portion is only a
-    best-effort match: CoreFFT's default conditional block-floating-point
-    scaling picks its downscale factor internally and doesn't expose it
-    (SCALE_EXP_ON=0 by default, and AN5165 doesn't wire that port up), so we
-    can't replicate its exact stage-by-stage behavior -- instead we scale the
-    *final* FFT result down by the minimum power of two needed to fit int16,
-    which approximates what block-floating-point scaling is trying to
-    achieve without being cycle-accurate to it.
+    previous_samples is the 1024 samples of the previous run (zeros if you give
+    none, as after a reset). The FIR output matches the hardware from
+    FIR_HISTORY_SPAN on whatever you pass, and below that when you pass the
+    previous run's samples. The FFT matches the hardware whenever fir_out does
+    over its input slice.
 
-    Returns (fir_i16[1024], fft_re_i16[256], fft_im_i16[256], fft_scale_exp).
+    Returns (fir_i16[1024], fft_re_i16[256], fft_im_i16[256], fft_scale_exp),
+    where fft_scale_exp counts the FFT stages that scaled by 1/2.
     """
     coeffs = np.asarray(coeffs_i16, dtype=np.int64)
     samples = np.asarray(samples_i16, dtype=np.int64)
@@ -186,27 +170,23 @@ def reference_fir_fft(coeffs_i16: np.ndarray, samples_i16: np.ndarray,
         raise ValueError(f"coeffs must have shape ({N_COEFFS},), got {coeffs.shape}")
     if samples.shape != (N_SAMPLES,):
         raise ValueError(f"samples must have shape ({N_SAMPLES},), got {samples.shape}")
+    if previous_samples is None:
+        history = np.zeros(N_SAMPLES, dtype=np.int64)
+    else:
+        history = np.asarray(previous_samples, dtype=np.int64)
+        if history.shape != (N_SAMPLES,):
+            raise ValueError(f"previous_samples must have shape ({N_SAMPLES},), got {history.shape}")
 
     # coeffs is the center tap + one mirrored half (N_COEFFS values); rebuild
     # the full N_TAPS-length symmetric kernel the way CoreFIR_PF does in
-    # hardware before convolving.
+    # hardware before convolving the previous and current runs as one stream.
     full_coeffs = np.concatenate([coeffs, coeffs[-2::-1]])
-    full = np.convolve(samples, full_coeffs, mode="full")  # int64, no overflow risk here
-    # Real hardware doesn't emit the first valid sample until PIPELINE_DELAY
-    # samples in (measured via impulse response); shift our causal
-    # convolution the same way so the two line up sample-for-sample.
-    delayed = np.concatenate([np.zeros(PIPELINE_DELAY, dtype=full.dtype), full])
-    fir_full_precision = delayed[:N_FIR_OUT]  # causal, same-length-as-input convolution
-    fir_out = np.right_shift(fir_full_precision, shift)
-    fir_out = np.clip(fir_out, -32768, 32767).astype(np.int16)
+    stream = np.convolve(np.concatenate([history, samples]), full_coeffs)
+    first = N_SAMPLES - PIPELINE_DELAY
+    fir_full_precision = stream[first:first + N_FIR_OUT]
+    # The hardware keeps 16 bits of the shifted sum without saturating, so
+    # results beyond int16 wrap around.
+    fir_out = (((np.right_shift(fir_full_precision, shift) + 32768) & 0xFFFF) - 32768).astype(np.int16)
 
-    fft_input = fir_out[FFT_INPUT_SLICE].astype(np.float64)
-    spectrum = np.fft.fft(fft_input)
-
-    peak = max(np.abs(spectrum.real).max(), np.abs(spectrum.imag).max(), 1.0)
-    fft_scale_exp = max(0, int(np.ceil(np.log2(peak / 32767.0))))
-    denom = float(2**fft_scale_exp)
-    fft_re = np.clip(np.round(spectrum.real / denom), -32768, 32767).astype(np.int16)
-    fft_im = np.clip(np.round(spectrum.imag / denom), -32768, 32767).astype(np.int16)
-
+    fft_re, fft_im, fft_scale_exp = reference_fft(fir_out)
     return fir_out, fft_re, fft_im, fft_scale_exp

@@ -111,7 +111,7 @@ python cli.py [-h] [--mock] [--port PORT]
 | `--mock` | off | Run entirely against an in-process mock FPGA (`an5165.mock_fpga`) instead of a real serial port — no hardware needed. |
 | `--port PORT` | — | Serial device to connect to, e.g. `/dev/ttyACM0`. **Required unless `--mock` is given.** Ignored if `--mock` is set. |
 | `--filter {lowpass,highpass,bandpass,bandstop}` | `lowpass` | Filter type to design (mirrors the original GUI's Filter Settings tab). |
-| `--fs FS` | `200e6` | Sampling frequency, Hz. |
+| `--fs FS` | `250e6` | Sampling frequency, Hz. |
 | `--low LOW` | `10e6` | Low cutoff frequency, Hz (used by all filter types). |
 | `--high HIGH` | `20e6` | High cutoff frequency, Hz (**required** for `bandpass`/`bandstop` — omitting it raises an error). |
 | `--f1 F1` | `5e6` | First test-tone frequency, Hz, for the generated input signal. |
@@ -133,7 +133,7 @@ through an in-process mock FPGA over a real Linux pty, and asserts the result
 matches `an5165.dsp.reference_fir_fft()` **exactly**. A successful run prints:
 
 ```
-OK (mock): FIR and FFT match the software reference model (fft_scale_exp=N)
+OK (mock): FIR (from sample 173) and FFT match the software reference model (fft_scale_exp=N)
 filter=lowpass taps=63 fir_out[:5]=[...] fft_re[:5]=[...] fft_im[:5]=[...]
 ```
 
@@ -167,10 +167,12 @@ python cli.py --port /dev/ttyACM0
 python cli.py --port /dev/ttyACM0 --filter bandpass --low 5e6 --high 30e6 --f1 8e6 --f2 40e6
 ```
 
-Without `--mock`, the CLI does not compare against the software reference
-model (there's nothing to compare against outside a real chip) — it just
-prints `Run complete.` followed by the first five values of `fir_out`,
-`fft_re`, and `fft_im`.
+The CLI checks the hardware result against the same reference model. It
+compares the FIR output from sample 173 on, because the FIR keeps its delay
+line between runs and the earlier samples depend on whatever the board ran
+last. It compares the FFT against the `fir_out` the board returned. Both
+comparisons are bit-exact. A mismatch prints a `MISMATCH (hardware): ...`
+message on stderr and exits with code 1.
 
 ## Running the GUI
 

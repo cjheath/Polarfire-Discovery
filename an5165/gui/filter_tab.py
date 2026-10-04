@@ -39,7 +39,7 @@ class FilterSettingTab(QWidget):
         self.filter_window = QComboBox()
         self.filter_window.addItems(["Rectangle"])  # only window design_filter() supports
 
-        self.fs_mhz = _mhz_spinbox(200.0)
+        self.fs_mhz = _mhz_spinbox(250.0)
         self.low_mhz = _mhz_spinbox(10.0)
         self.high_mhz = _mhz_spinbox(20.0)
 

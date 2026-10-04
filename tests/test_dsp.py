@@ -82,3 +82,16 @@ def test_reference_fir_fft_rejects_wrong_shapes():
         dsp.reference_fir_fft(np.zeros(5, dtype=np.int16), np.zeros(N_SAMPLES, dtype=np.int16))
     with pytest.raises(ValueError):
         dsp.reference_fir_fft(np.zeros(N_COEFFS, dtype=np.int16), np.zeros(5, dtype=np.int16))
+
+
+def test_reference_fir_output_wraps_like_the_hardware_bit_slice():
+    # (center tap, impulse amplitude, fir_out[128] measured on the board)
+    for gain, amplitude, measured in ((32767, 30000, -5538), (32767, -30000, 5537),
+                                      (-32768, 32767, 2), (-32768, -32768, 0),
+                                      (16384, 32767, 32767)):
+        coeffs = np.zeros(N_COEFFS, dtype=np.int16)
+        coeffs[N_COEFFS - 1] = gain
+        samples = np.zeros(N_SAMPLES, dtype=np.int16)
+        samples[18] = amplitude
+        fir_out = dsp.reference_fir_fft(coeffs, samples)[0]
+        assert fir_out[128] == measured
