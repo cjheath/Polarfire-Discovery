@@ -17,7 +17,8 @@ The two IP cores are encrypted, so everything about their arithmetic is [HW].
 `an5165/corefft.py` and `an5165/dsp.py` implement what this page states, and
 `tests/data/` holds the vectors that prove it. `HDL/` holds a SystemVerilog
 rewrite of the control logic, with simulation models of the closed cores, that
-is tested against these same Python models.
+is tested against these same Python models, and `CoreDSP/` holds synthesizable
+SystemVerilog versions of the UART, FIR and FFT cores.
 
 ## 1. What the design does
 
@@ -59,10 +60,21 @@ Device: MPFS095T-1FCSG325I on the PolarFire SoC Discovery Kit. Libero SoC
 | UART RX / TX pins | W21 / Y21 | [RTL] `io_constraints.pdc` |
 | Reset switch | pin T19, `switch_i` | [RTL] `io_constraints.pdc` |
 
-The UART divisor confirms the 200 MHz fabric clock. `top.tcl` ties
+The UART divisor is consistent with a 200 MHz fabric clock, if the divider
+formula below is right (I wrote it from memory, not from the COREUART
+datasheet). `top.tcl` ties
 `BAUD_VAL` to 107 and `BAUD_VAL_FRACTION` to 4. With COREUART's fractional
 divider that is 107 + 1 + 4/8 = 108.5, and 200 MHz / (16 x 108.5) is 115207
 baud. A 250 MHz clock would need a divisor near 135.7. [RTL]
+
+Two other files in the app note disagree about the rate. The simulation
+testbench (`src_stimulus/top.v`, dated May 2023) uses a 4 ns clock and a 32 ns
+slow clock, which is 250 MHz and 31.25 MHz, the same 8:1 ratio as 200 and 25.
+The PLL configuration (`PF_CCC_C0.tcl`, October 2023) and the programming job
+(March 2024) are later and give 200 MHz. The constraint script derives its
+timing from the PLL configuration and adds no clock constraint of its own, and
+the PLL's divider fields (`DIV` 4 and 41) do not reproduce both declared
+outputs by any formula I tried, so the PLL's own arithmetic is not checked.
 
 The FIR takes one sample per `CLK`, so the hardware's own sample interval is
 one fabric clock (5 ns at 200 MHz). The sampling frequency you type into a
@@ -391,6 +403,9 @@ sections 6 and 7.
 - Complex FFT input, because `DATAI_IM` is tied to 0.
 - Cycle-exact timing of the sequencer relative to CoreFFT's valid signals.
 - The first run after a power-up reset (zero history assumed).
-- The 200 MHz fabric clock as a measured number: it comes from the PLL
-  configuration and the UART divisor, not from a frequency counter.
+- The 200 MHz fabric clock. It comes from the PLL configuration in the shipped
+  TCL (the bitstream on your board may differ) and from the UART divisor under
+  a divider formula I did not check against the datasheet. Microchip's own
+  testbench simulates 250 MHz. Nobody has measured the clock with a frequency
+  counter.
 - The firmware rebuild flow (section 10), which has not been run.

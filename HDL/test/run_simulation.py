@@ -111,6 +111,8 @@ def prepare_original(build: pathlib.Path):
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--original", action="store_true", help="test the original RTL instead")
+    ap.add_argument("--clone-cores", action="store_true",
+                    help="use the synthesizable cores in CoreDSP/ instead of the behavioural models")
     ap.add_argument("--lockstep", action="store_true",
                     help="compare the rewritten sequencer and debouncer with the originals clock by clock")
     ap.add_argument("--cycles", type=int, default=2_000_000, help="--lockstep: clocks to simulate")
@@ -162,7 +164,15 @@ def main() -> int:
         words[100] = str(int(words[100]) + 1)
         (build / "golden.txt").write_text("\n".join(words))
 
-    files = [str(HDL / n) for n in NEW_DESIGN_FILES] + [str(HDL / "model" / n) for n in MODEL_FILES]
+    files = [str(HDL / n) for n in NEW_DESIGN_FILES]
+    if args.clone_cores:
+        # The FIR, FFT, UART and RAM buffers all come from CoreDSP/.
+        core = ROOT / "CoreDSP"
+        files += [str(core / n) for n in ("core_ram_sdp.sv", "core_fft_twiddle_rom.sv", "core_fft.sv",
+                                          "core_fir.sv", "core_uart.sv")]
+        files += [str(p) for p in sorted((core / "compat").glob("*.v"))]
+    else:
+        files += [str(HDL / "model" / n) for n in MODEL_FILES]
     top_module = "PFSOC_DSP_FLOW_TOP"
     if args.original:
         originals = prepare_original(build)

@@ -21,6 +21,7 @@ You can simulate it today. You cannot build it for the board without Libero
 | `PFSOC_DSP_FLOW_TOP.v` | Connects the above to the buffers, FIR and FFT | the SmartDesign of the same name |
 | `top.v` | Self-checking testbench (module `testbench`) | `src_stimulus/top.v` |
 | `model/` | Behavioural models of the closed vendor cores: FIR, FFT, UART, RAM | nothing (simulation only) |
+| `../CoreDSP/` | Synthesizable versions of those cores, a demo top, and their tests | the vendor cores |
 | `test/` | Simulation driver, lockstep comparison, original-RTL wrapper | nothing (simulation only) |
 
 The files are named as the originals, but they hold SystemVerilog, so tell
@@ -98,6 +99,7 @@ python HDL/test/run_simulation.py                  # the rewrite, seven runs
 python HDL/test/run_simulation.py --original       # the original RTL, same runs
 python HDL/test/run_simulation.py --lockstep       # sequencer and debouncer, clock by clock
 python HDL/test/run_simulation.py --serial-speed full --runs 1   # real baud rate, ~90 s
+python HDL/test/run_simulation.py --clone-cores    # on the synthesizable cores of ../CoreDSP/
 pytest -m hdl                                      # all of the above as tests
 ```
 

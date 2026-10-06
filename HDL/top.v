@@ -85,6 +85,15 @@ module testbench;
 
   initial serial_to_board = 1'b1;
 
+`ifdef DEMO_TOP
+  // The complete design on its two serial pins, at ClockHz = 16 clocks per bit.
+  dsp_demo_top #(.ClockHz(16 * 115200), .BaudRate(115200)) u_dut (
+    .clk_i    (clk),
+    .rst_ni   (reset_n),
+    .uart_rx_i(serial_to_board),
+    .uart_tx_o(serial_from_board)
+  );
+`else
   COREUART_C0 #(
     .HoldingRegister(UartHoldingRegister),
     .RxClearClocks  (UartRxClearClocks),
@@ -122,6 +131,7 @@ module testbench;
     .uart_tx_data_o      (fabric_to_uart_data),
     .uart_write_strobe_no(uart_write_strobe_n)
   );
+`endif
 
   // --------------------------------------------------------------------------
   // Host-side serial tasks.

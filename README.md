@@ -12,6 +12,9 @@ pyqtgraph) that mirrors the structure and workflow of the original demo GUI
 Connect/Start workflow, a status bar — without copying Microchip's exact
 icons or branding.
 
+**Shortcuts:** `make help` lists every test, simulation and board command in the
+`Makefile`.
+
 ## INSTALL
 
 Requires Python 3 already installed (this was built and tested against
@@ -111,7 +114,7 @@ python cli.py [-h] [--mock] [--port PORT]
 | `--mock` | off | Run entirely against an in-process mock FPGA (`an5165.mock_fpga`) instead of a real serial port — no hardware needed. |
 | `--port PORT` | — | Serial device to connect to, e.g. `/dev/ttyACM0`. **Required unless `--mock` is given.** Ignored if `--mock` is set. |
 | `--filter {lowpass,highpass,bandpass,bandstop}` | `lowpass` | Filter type to design (mirrors the original GUI's Filter Settings tab). |
-| `--fs FS` | `250e6` | Sampling frequency, Hz. |
+| `--fs FS` | `200e6` | Sampling frequency, Hz. |
 | `--low LOW` | `10e6` | Low cutoff frequency, Hz (used by all filter types). |
 | `--high HIGH` | `20e6` | High cutoff frequency, Hz (**required** for `bandpass`/`bandstop` — omitting it raises an error). |
 | `--f1 F1` | `5e6` | First test-tone frequency, Hz, for the generated input signal. |

@@ -29,9 +29,9 @@ class FilterInputTab(QWidget):
         super().__init__(parent)
         self._samples_f: np.ndarray | None = None
         self._samples_i16: np.ndarray | None = None
-        self._fs_hz: float = 250e6
+        self._fs_hz: float = 200e6
 
-        self.fs_mhz = _mhz_spinbox(250.0)
+        self.fs_mhz = _mhz_spinbox(200.0)
         self.f1_mhz = _mhz_spinbox(5.0)
         self.f2_mhz = _mhz_spinbox(50.0)
         self.amplitude = QDoubleSpinBox()

@@ -30,7 +30,7 @@ def build_args() -> argparse.Namespace:
                    "serial driver (needs the pyftdi package; ignored with --mock)")
     p.add_argument("--filter", default="lowpass",
                    choices=["lowpass", "highpass", "bandpass", "bandstop"])
-    p.add_argument("--fs", type=float, default=250e6, help="sampling frequency, Hz")
+    p.add_argument("--fs", type=float, default=200e6, help="sampling frequency, Hz")
     p.add_argument("--low", type=float, default=10e6, help="low cutoff, Hz")
     p.add_argument("--high", type=float, default=20e6,
                    help="high cutoff, Hz (band* filters only)")
