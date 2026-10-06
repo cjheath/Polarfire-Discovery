@@ -95,3 +95,82 @@ def test_reference_fir_output_wraps_like_the_hardware_bit_slice():
         samples[18] = amplitude
         fir_out = dsp.reference_fir_fft(coeffs, samples)[0]
         assert fir_out[128] == measured
+
+
+def _tone_window(bin_number):
+    """A fir_out whose FFT input window is a tone in the given bin."""
+    n = np.arange(N_FFT)
+    window = np.round(8000 * np.cos(2 * np.pi * bin_number * n / N_FFT)).astype(np.int16)
+    fir_out = np.zeros(N_FIR_OUT, dtype=np.int16)
+    fir_out[dsp.FFT_INPUT_SLICE] = window
+    return fir_out
+
+
+def test_fft_spectrum_puts_a_tone_at_its_frequency_in_hz():
+    fs = 200e6
+    for bin_number in (1, 32, 100, 127):
+        re, im, _ = dsp.reference_fft(_tone_window(bin_number))
+        freqs, magnitude = dsp.fft_spectrum(re, im, fs)
+        assert freqs[np.argmax(magnitude)] == pytest.approx(bin_number * fs / N_FFT)
+
+
+def test_fft_spectrum_axis_follows_the_sampling_clock():
+    re, im, _ = dsp.reference_fft(_tone_window(32))
+    freqs_200, magnitude_200 = dsp.fft_spectrum(re, im, 200e6)
+    freqs_250, magnitude_250 = dsp.fft_spectrum(re, im, 250e6)
+    assert freqs_250 == pytest.approx(freqs_200 * 1.25)
+    assert np.array_equal(magnitude_200, magnitude_250)
+
+
+def test_fft_spectrum_runs_from_zero_to_half_the_clock():
+    re, im, _ = dsp.reference_fft(_tone_window(5))
+    freqs, magnitude = dsp.fft_spectrum(re, im, 200e6)
+    assert len(freqs) == len(magnitude) == N_FFT // 2 + 1
+    assert freqs[0] == 0.0
+    assert freqs[-1] == pytest.approx(100e6)
+
+
+def test_fft_spectrum_puts_dc_at_zero_hz_despite_the_readback_rotation():
+    fir_out = np.zeros(N_FIR_OUT, dtype=np.int16)
+    fir_out[dsp.FFT_INPUT_SLICE] = 1000
+    re, im, _ = dsp.reference_fft(fir_out)
+    assert re[-1] != 0                      # the board returns DC in the last word
+    freqs, magnitude = dsp.fft_spectrum(re, im, 200e6)
+    assert freqs[0] == 0.0
+    assert magnitude[0] > 0 and not magnitude[1:].any()     # all of it at 0 Hz
+
+
+def test_fft_spectrum_rejects_wrong_lengths():
+    with pytest.raises(ValueError):
+        dsp.fft_spectrum(np.zeros(10), np.zeros(10), 200e6)
+
+
+def test_full_kernel_mirrors_the_unique_taps_about_the_center_tap():
+    unique = np.arange(N_COEFFS)
+    kernel = dsp.full_kernel(unique)
+    assert len(kernel) == dsp.N_TAPS
+    assert np.array_equal(kernel[:N_COEFFS], unique)
+    assert np.array_equal(kernel, kernel[::-1])
+    assert kernel[N_COEFFS - 1] == N_COEFFS - 1                # the center tap, once
+
+
+def test_full_kernel_rejects_the_wrong_length():
+    with pytest.raises(ValueError):
+        dsp.full_kernel(np.zeros(dsp.N_TAPS))
+
+
+def test_frequency_response_is_that_of_the_full_127_tap_filter():
+    taps = dsp.design_filter("lowpass", 200e6, 10e6)
+    freqs, db = dsp.frequency_response(taps, 200e6)
+    assert db[0] == pytest.approx(0.0, abs=0.5)                 # passband gain 1
+    assert db[np.argmin(abs(freqs - 20e6))] < -30               # well into the stop band
+    assert db[np.argmin(abs(freqs - 50e6))] < -40
+    assert freqs[-1] < 100e6
+
+
+def test_frequency_response_scales_with_the_clock():
+    taps = dsp.design_filter("lowpass", 200e6, 10e6)
+    freqs_200, db_200 = dsp.frequency_response(taps, 200e6)
+    freqs_250, db_250 = dsp.frequency_response(taps, 250e6)
+    assert freqs_250 == pytest.approx(freqs_200 * 1.25)
+    assert np.array_equal(db_200, db_250)

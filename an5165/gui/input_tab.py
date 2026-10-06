@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
 
 from .. import dsp
 from ..protocol import N_SAMPLES
+from .clock import SamplingClock
 
 
 class FilterInputTab(QWidget):
@@ -25,13 +26,12 @@ class FilterInputTab(QWidget):
     error = Signal(str)
     generated = Signal()
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(self, clock: SamplingClock, parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        self._clock = clock
         self._samples_f: np.ndarray | None = None
         self._samples_i16: np.ndarray | None = None
-        self._fs_hz: float = 200e6
 
-        self.fs_mhz = _mhz_spinbox(200.0)
         self.f1_mhz = _mhz_spinbox(5.0)
         self.f2_mhz = _mhz_spinbox(50.0)
         self.amplitude = QDoubleSpinBox()
@@ -44,7 +44,6 @@ class FilterInputTab(QWidget):
         self.generate_btn.clicked.connect(self._on_generate)
 
         form = QFormLayout()
-        form.addRow("Sampling Frequency (MHz):", self.fs_mhz)
         form.addRow(f"Number of Samples: {N_SAMPLES}", QLabel())  # fixed by the wire protocol
         form.addRow("Input Frequency 1 (MHz):", self.f1_mhz)
         form.addRow("Input Frequency 2 (MHz):", self.f2_mhz)
@@ -67,8 +66,10 @@ class FilterInputTab(QWidget):
         layout.addLayout(form, stretch=0)
         layout.addLayout(plots, stretch=1)
 
+        clock.changed.connect(self._redraw_spectrum)
+
     def _on_generate(self) -> None:
-        fs = self.fs_mhz.value() * 1e6
+        fs = self._clock.hz
         f1 = self.f1_mhz.value() * 1e6
         f2 = self.f2_mhz.value() * 1e6
         amplitude = self.amplitude.value()
@@ -80,18 +81,23 @@ class FilterInputTab(QWidget):
             self.error.emit(str(exc))
             return
 
-        self._fs_hz = fs
         self._samples_f = samples_f
         self._samples_i16 = samples_i16
 
         self.time_plot.clear()
         self.time_plot.plot(np.arange(N_SAMPLES), samples_i16.astype(np.float64), pen="c")
 
-        freqs, mag = dsp.fft_magnitude(samples_f, fs)
-        self.fft_plot.clear()
-        self.fft_plot.plot(freqs, mag, pen="y")
+        self._redraw_spectrum()
 
         self.generated.emit()
+
+    def _redraw_spectrum(self) -> None:
+        """Draw the generated signal's spectrum against Hz at the current clock."""
+        if self._samples_f is None:
+            return
+        freqs, mag = dsp.fft_magnitude(self._samples_f, self._clock.hz)
+        self.fft_plot.clear()
+        self.fft_plot.plot(freqs, mag, pen="y")
 
     def get_quantized(self) -> np.ndarray | None:
         """Returns the 1024 quantized int16 samples, or None if not yet generated."""

@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
 
 from .. import dsp
 from ..protocol import N_COEFFS
+from .clock import SamplingClock
 
 _BANDED_KINDS = ("bandpass", "bandstop")
 
@@ -27,8 +28,9 @@ class FilterSettingTab(QWidget):
     error = Signal(str)
     generated = Signal()
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(self, clock: SamplingClock, parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        self._clock = clock
         self._coeffs_f: np.ndarray | None = None
         self._coeffs_i16: np.ndarray | None = None
 
@@ -39,7 +41,6 @@ class FilterSettingTab(QWidget):
         self.filter_window = QComboBox()
         self.filter_window.addItems(["Rectangle"])  # only window design_filter() supports
 
-        self.fs_mhz = _mhz_spinbox(200.0)
         self.low_mhz = _mhz_spinbox(10.0)
         self.high_mhz = _mhz_spinbox(20.0)
 
@@ -49,7 +50,6 @@ class FilterSettingTab(QWidget):
         form = QFormLayout()
         form.addRow("Filter Type:", self.filter_type)
         form.addRow("Filter Window:", self.filter_window)
-        form.addRow("Sampling Frequency (MHz):", self.fs_mhz)
         form.addRow("Low Cut-off Frequency (MHz):", self.low_mhz)
         form.addRow("High Cut-off Frequency (MHz):", self.high_mhz)
         form.addRow(f"Filter Taps: {N_COEFFS}", self.generate_btn)
@@ -71,13 +71,14 @@ class FilterSettingTab(QWidget):
         layout.addLayout(plots, stretch=1)
 
         self._update_high_enabled(self.filter_type.currentText())
+        clock.changed.connect(self._redraw_response)
 
     def _update_high_enabled(self, kind: str) -> None:
         self.high_mhz.setEnabled(kind in _BANDED_KINDS)
 
     def _on_generate(self) -> None:
         kind = self.filter_type.currentText()
-        fs = self.fs_mhz.value() * 1e6
+        fs = self._clock.hz
         low = self.low_mhz.value() * 1e6
         high = self.high_mhz.value() * 1e6 if kind in _BANDED_KINDS else None
         try:
@@ -90,9 +91,7 @@ class FilterSettingTab(QWidget):
         self._coeffs_f = coeffs_f
         self._coeffs_i16 = coeffs_i16
 
-        freqs, mag_db = dsp.frequency_response(coeffs_f, fs)
-        self.response_plot.clear()
-        self.response_plot.plot(freqs, mag_db, pen="c")
+        self._redraw_response()
 
         self.coeff_plot.clear()
         self.coeff_plot.plot(
@@ -100,6 +99,14 @@ class FilterSettingTab(QWidget):
         )
 
         self.generated.emit()
+
+    def _redraw_response(self) -> None:
+        """Draw the response of the generated filter against Hz at the current clock."""
+        if self._coeffs_f is None:
+            return
+        freqs, mag_db = dsp.frequency_response(self._coeffs_f, self._clock.hz)
+        self.response_plot.clear()
+        self.response_plot.plot(freqs, mag_db, pen="c")
 
     def get_quantized(self) -> np.ndarray | None:
         """Returns the 63 quantized int16 coefficients, or None if not yet generated."""

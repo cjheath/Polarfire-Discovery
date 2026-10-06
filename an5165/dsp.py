@@ -31,6 +31,9 @@ from scipy.signal import firwin, freqz
 from . import corefft
 from .protocol import N_COEFFS, N_FFT, N_FIR_OUT, N_SAMPLES
 
+#: Sampling clock, in Hz, that the CLI and GUI assume unless you set another.
+DEFAULT_SAMPLING_HZ = 200e6
+
 #: Fixed-point scale: real-valued coefficients/samples are multiplied by this
 #: and rounded to int16 before being sent over the wire. Chosen to leave
 #: headroom below int16 full scale (32767) for typical filter/signal shapes.
@@ -94,15 +97,30 @@ def generate_signal(fs: float, n_samples: int, f1_hz: float, f2_hz: float,
     return amplitude * (np.sin(2 * np.pi * f1_hz * t) + np.sin(2 * np.pi * f2_hz * t))
 
 
+def full_kernel(coeffs: np.ndarray) -> np.ndarray:
+    """Return the N_TAPS-long symmetric filter from its N_COEFFS unique taps.
+
+    design_filter() and the wire protocol carry only the first N_COEFFS taps
+    (the outer tap first, the center tap last); the FIR mirrors them about the
+    center tap.
+    """
+    coeffs = np.asarray(coeffs)
+    if coeffs.shape != (N_COEFFS,):
+        raise ValueError(f"coeffs must have shape ({N_COEFFS},), got {coeffs.shape}")
+    return np.concatenate([coeffs, coeffs[-2::-1]])
+
+
 def frequency_response(coeffs_f: np.ndarray, fs: float, n: int = 512):
     """Filter frequency response, for the GUI's "Filter Response" plot.
 
-    Returns (freqs_hz[n], magnitude_db[n]) for the *pre-quantization* float
+    coeffs_f is the N_COEFFS unique taps from design_filter(); the response is
+    that of the full N_TAPS-long filter the FIR applies. Returns
+    (freqs_hz[n], magnitude_db[n]) for the *pre-quantization* float
     coefficients -- this is a design-time preview, not something read back
     from hardware. magnitude_db is clamped at -120 dB to keep deep nulls
     (log(0)) from producing -inf.
     """
-    w, h = freqz(np.asarray(coeffs_f, dtype=np.float64), worN=n, fs=fs)
+    w, h = freqz(full_kernel(np.asarray(coeffs_f, dtype=np.float64)), worN=n, fs=fs)
     magnitude_db = 20 * np.log10(np.maximum(np.abs(h), 1e-6))
     return w, np.maximum(magnitude_db, -120.0)
 
@@ -122,6 +140,27 @@ def fft_magnitude(x_f: np.ndarray, fs: float):
     spectrum = np.fft.rfft(x)
     freqs = np.fft.rfftfreq(len(x), d=1.0 / fs)
     return freqs, np.abs(spectrum)
+
+
+def fft_spectrum(fft_re_i16: np.ndarray, fft_im_i16: np.ndarray, fs: float):
+    """Return (freqs_hz, magnitude) for plotting the board's FFT output.
+
+    The inputs are the N_FFT real and imaginary words read back over UART, in
+    UART order: index i holds bin (i + FFT_READBACK_OFFSET) % N_FFT. The FFT
+    is of N_FFT consecutive samples taken at the sampling clock fs, so bin k
+    is at k * fs / N_FFT. The result puts the bins in order and keeps bins 0 to
+    N_FFT / 2, which cover 0 Hz to fs / 2: the FIR output is real, so the
+    upper half repeats the lower. Magnitudes are the board's integers, scaled
+    down by the FFT's own block scaling.
+    """
+    re = np.asarray(fft_re_i16, dtype=np.float64)
+    im = np.asarray(fft_im_i16, dtype=np.float64)
+    if re.shape != (N_FFT,) or im.shape != (N_FFT,):
+        raise ValueError(f"fft_re and fft_im must have shape ({N_FFT},)")
+    bins = np.roll(re + 1j * im, FFT_READBACK_OFFSET)
+    half = N_FFT // 2 + 1
+    freqs = np.arange(half) * (fs / N_FFT)
+    return freqs, np.abs(bins[:half])
 
 
 def quantize(x: np.ndarray, scale: int = SCALE) -> np.ndarray:
@@ -180,8 +219,7 @@ def reference_fir_fft(coeffs_i16: np.ndarray, samples_i16: np.ndarray,
     # coeffs is the center tap + one mirrored half (N_COEFFS values); rebuild
     # the full N_TAPS-length symmetric kernel the way CoreFIR_PF does in
     # hardware before convolving the previous and current runs as one stream.
-    full_coeffs = np.concatenate([coeffs, coeffs[-2::-1]])
-    stream = np.convolve(np.concatenate([history, samples]), full_coeffs)
+    stream = np.convolve(np.concatenate([history, samples]), full_kernel(coeffs))
     first = N_SAMPLES - PIPELINE_DELAY
     fir_full_precision = stream[first:first + N_FIR_OUT]
     # The hardware keeps 16 bits of the shifted sum without saturating, so

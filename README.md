@@ -183,23 +183,34 @@ message on stderr and exits with code 1.
 python3 gui.py
 ```
 
-This opens a window with a top bar (port selector, **Connect**, **Start**)
-and four tabs, mirroring the original demo GUI's layout without copying its
+This opens a window with a top bar (port selector, **Sampling clock**,
+**Connect**, **Start**) and four tabs, mirroring the original demo GUI's layout without copying its
 icons/branding:
 
 1. **Filter Setting** — choose a filter type and cutoff(s), click
    **Generate Filter**; the Filter Response and Filter Coefficients plots
    update immediately (this is a local design-time preview — nothing is
    sent to hardware yet).
-2. **Filter Input** — choose a sampling frequency, two test-tone
-   frequencies, and an amplitude, click **Generate Signal**; the time-domain
+2. **Filter Input** — choose two test-tone
+   frequencies and an amplitude, click **Generate Signal**; the time-domain
    signal and its local FFT preview update immediately (also local, no
    hardware involved yet).
 3. **Filter Output** — stays empty until you actually run against a
    link (see workflow below); then shows the returned FIR output and its
-   FFT magnitude.
+   FFT magnitude against frequency in Hz, from 0 to half the sampling clock.
+   The hardware returns its FFT bins rotated by one; the plot puts them back
+   in order.
 4. **Text Viewer** — a 4-column table of raw values (coefficients, input
    samples, output samples, output FFT magnitude), populated after a run.
+
+The **Sampling clock** box in the top bar is the only clock setting. Filter
+and signal design use it, and every plot drawn against frequency (the filter
+response, the input spectrum and the output spectrum) uses it for its Hz axis.
+If you change it after generating a filter or signal, the existing data stays
+as it is and the axes are redrawn at the new clock; press **Generate** again to
+design for the new clock. The default is `dsp.DEFAULT_SAMPLING_HZ` (200 MHz),
+the same as the CLI's `--fs`. The board's real clock is not confirmed
+(see `CoreDSP.md` section 2).
 
 **Workflow**, same order as the original GUI:
 

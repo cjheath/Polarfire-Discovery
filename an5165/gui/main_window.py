@@ -7,7 +7,9 @@ from PySide6.QtCore import QThread, Signal
 from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import (
     QComboBox,
+    QDoubleSpinBox,
     QHBoxLayout,
+    QLabel,
     QMainWindow,
     QMessageBox,
     QPushButton,
@@ -17,6 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..protocol import BAUD
+from .clock import SamplingClock
 from .filter_tab import FilterSettingTab
 from .input_tab import FilterInputTab
 from .output_tab import FilterOutputTab
@@ -60,15 +63,28 @@ class MainWindow(QMainWindow):
         self.start_btn.setEnabled(False)
         self.start_btn.clicked.connect(self._on_start_clicked)
 
+        # The one sampling-clock setting. The tabs read it from self.clock and
+        # redraw their frequency axes when it changes.
+        self.clock = SamplingClock()
+        self.clock_mhz = QDoubleSpinBox()
+        self.clock_mhz.setRange(0.001, 1_000_000.0)
+        self.clock_mhz.setDecimals(3)
+        self.clock_mhz.setSuffix(" MHz")
+        self.clock_mhz.setValue(self.clock.hz / 1e6)
+        self.clock_mhz.setToolTip("Sampling clock: sets the frequency axes and the filter and signal design")
+        self.clock_mhz.valueChanged.connect(lambda mhz: self.clock.set_hz(mhz * 1e6))
+
         top_bar = QWidget()
         top_layout = QHBoxLayout(top_bar)
         top_layout.addWidget(self.port_combo, stretch=1)
+        top_layout.addWidget(QLabel("Sampling clock:"))
+        top_layout.addWidget(self.clock_mhz)
         top_layout.addWidget(self.connect_btn)
         top_layout.addWidget(self.start_btn)
 
-        self.filter_tab = FilterSettingTab()
-        self.input_tab = FilterInputTab()
-        self.output_tab = FilterOutputTab()
+        self.filter_tab = FilterSettingTab(self.clock)
+        self.input_tab = FilterInputTab(self.clock)
+        self.output_tab = FilterOutputTab(self.clock)
         self.text_viewer_tab = TextViewerTab()
         self.filter_tab.error.connect(self._show_error)
         self.input_tab.error.connect(self._show_error)
