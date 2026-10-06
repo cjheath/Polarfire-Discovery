@@ -1,0 +1,113 @@
+# I/O constraints for discovery_demo_top on the PolarFire SoC Discovery Kit
+# (MPFS095T, FCSG325). Written by Discovery/tools/make_pdc.py from Discovery/pins.csv.
+# The -io_std option is not in AN5165's own constraints file, and this file has not
+# been through Libero.
+
+set_io -port_name clk_i \
+    -pin_name R18 \
+    -io_std LVCMOS18 \
+    -fixed true \
+    -DIRECTION INPUT
+
+set_io -port_name button_pad_i[0] \
+    -pin_name T19 \
+    -io_std LVCMOS18 \
+    -fixed true \
+    -DIRECTION INPUT
+
+set_io -port_name button_pad_i[1] \
+    -pin_name U18 \
+    -io_std LVCMOS18 \
+    -fixed true \
+    -DIRECTION INPUT
+
+set_io -port_name dip_pad_i[0] \
+    -pin_name U17 \
+    -io_std LVCMOS18 \
+    -fixed true \
+    -DIRECTION INPUT
+
+set_io -port_name dip_pad_i[1] \
+    -pin_name Y16 \
+    -io_std LVCMOS18 \
+    -fixed true \
+    -DIRECTION INPUT
+
+set_io -port_name dip_pad_i[2] \
+    -pin_name R17 \
+    -io_std LVCMOS18 \
+    -fixed true \
+    -DIRECTION INPUT
+
+set_io -port_name dip_pad_i[3] \
+    -pin_name AA15 \
+    -io_std LVCMOS18 \
+    -fixed true \
+    -DIRECTION INPUT
+
+set_io -port_name dip_pad_i[4] \
+    -pin_name AA20 \
+    -io_std LVCMOS18 \
+    -fixed true \
+    -DIRECTION INPUT
+
+set_io -port_name dip_pad_i[5] \
+    -pin_name Y20 \
+    -io_std LVCMOS18 \
+    -fixed true \
+    -DIRECTION INPUT
+
+set_io -port_name dip_pad_i[6] \
+    -pin_name V21 \
+    -io_std LVCMOS18 \
+    -fixed true \
+    -DIRECTION INPUT
+
+set_io -port_name dip_pad_i[7] \
+    -pin_name AA19 \
+    -io_std LVCMOS18 \
+    -fixed true \
+    -DIRECTION INPUT
+
+set_io -port_name led_pad_o[0] \
+    -pin_name T18 \
+    -io_std LVCMOS18 \
+    -fixed true \
+    -DIRECTION OUTPUT
+
+set_io -port_name led_pad_o[1] \
+    -pin_name V17 \
+    -io_std LVCMOS18 \
+    -fixed true \
+    -DIRECTION OUTPUT
+
+set_io -port_name led_pad_o[2] \
+    -pin_name U20 \
+    -io_std LVCMOS18 \
+    -fixed true \
+    -DIRECTION OUTPUT
+
+set_io -port_name led_pad_o[3] \
+    -pin_name U21 \
+    -io_std LVCMOS18 \
+    -fixed true \
+    -DIRECTION OUTPUT
+
+set_io -port_name led_pad_o[4] \
+    -pin_name AA18 \
+    -io_std LVCMOS18 \
+    -fixed true \
+    -DIRECTION OUTPUT
+
+set_io -port_name led_pad_o[5] \
+    -pin_name V16 \
+    -io_std LVCMOS18 \
+    -fixed true \
+    -DIRECTION OUTPUT
+
+set_io -port_name led_pad_o[6] \
+    -pin_name U15 \
+    -io_std LVCMOS18 \
+    -fixed true \
+    -DIRECTION OUTPUT
+

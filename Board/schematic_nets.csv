@@ -1,0 +1,45 @@
+ball,block,connector,connector_pin,signal,note
+A13,ethernet_phy,U4A,H9,VSC_MDINTB,sheet 6; PHY interrupt
+A14,ethernet_phy,U4A,A2,VSC_RESET#,sheet 6; PHY reset
+A17,ethernet_phy,U4A,B1,VSC_RXLOS_SIGDET0,sheet 6; PHY signal detect
+C20,probe_header,J12,1,GPIO52NB1/LPRB_B,sheet 7; J12 pins 3 and 4 go to ground
+C21,probe_header,J12,2,GPIO52PB1/LPRB_A,sheet 7; routed differentially with C20
+D15,ethernet_phy,U4A,J10,VSC_MDC,sheet 6; MDIO clock
+D16,ethernet_phy,U4A,J9,VSC_MDIO,sheet 6; MDIO data
+D21,ethernet_phy,U4A,A1,VSC_CLKOUT_125Mhz,sheet 6; PHY output to a clock input
+E20,ethernet_phy,U4A,G8,VSC_TXDIS_SRESET#,sheet 6; PHY transmit disable or soft reset
+F2,uart,U16,BD0,FTDI_UART_B_TXD,sheet 7; MMUART_1 receive; FTDI transmit
+F4,uart,U16,BD1,FTDI_UART_B_RXD,sheet 7; MMUART_1 transmit; FTDI receive
+G2,uart,U16,CD0,FTDI_UART_C_TXD,sheet 7; MMUART_4 receive; FTDI transmit
+H4,uart,U16,CD1,FTDI_UART_C_RXD,sheet 7; MMUART_4 transmit; FTDI receive
+K7,microsd,U85,E3,SD_LT_SEL,sheet 4; level translator select
+L7,microsd,U85,E2,SD_LT_POW,sheet 4; joins U85 CLK_FB through R695 (0R)
+T20,mipi_rx,J11,14,CAM_I2C_SDA_B0,sheet 8; via level translator U79 to CAM_I2C_SDA
+T21,mipi_rx,J11,13,CAM_I2C_SCL_B0,sheet 8; via level translator U79 to CAM_I2C_SCL
+Y14,mipi_rx,J11,11,CAM_EN_B0,sheet 8; via level translator U29 to CAM_EN
+Y17,mipi_rx,J11,12,CAM_GPIO_B0,sheet 8; via level translator U29 to CAM_GPIO
+V18,seven_segment,J48,8,SEG_DSP_IO1,sheet 7; via level translator U6
+W20,seven_segment,J48,6,SEG_DSP_IO2,sheet 7; via level translator U6
+Y19,seven_segment,J48,4,SEG_DSP_IO3,sheet 7; via level translator U6
+T17,seven_segment,J48,2,SEG_DSP_IO4,sheet 7; via level translator U6
+W16,seven_segment,J48,7,SEG_DSP_IO5,sheet 7; via level translator U6
+AA17,seven_segment,J48,5,SEG_DSP_IO6,sheet 7; via level translator U6
+V15,seven_segment,J48,3,SEG_DSP_IO7,sheet 7; via level translator U6
+Y15,seven_segment,J48,1,SEG_DSP_IO8,sheet 7; via level translator U6
+A2,unconnected,,,,sheet 7; marked no-connect
+A3,unconnected,,,,sheet 7; marked no-connect
+B1,unconnected,,,,sheet 7; marked no-connect
+B5,unconnected,,,,sheet 7; marked no-connect
+C1,unconnected,,,,sheet 7; marked no-connect
+E2,unconnected,,,,sheet 7; marked no-connect
+E4,unconnected,,,,sheet 7; marked no-connect
+E5,unconnected,,,,sheet 7; marked no-connect
+E6,unconnected,,,,sheet 7; marked no-connect
+F3,unconnected,,,,sheet 7; marked no-connect
+G1,unconnected,,,,sheet 7; marked no-connect
+G5,unconnected,,,,sheet 7; marked no-connect
+H1,unconnected,,,,sheet 4; wire stub with no net
+H2,unconnected,,,,sheet 4; wire stub with no net
+J1,unconnected,,,,sheet 4; wire stub with no net
+K4,unconnected,,,,sheet 4; wire stub with no net
+K5,unconnected,,,,sheet 4; wire stub with no net

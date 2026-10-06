@@ -1,0 +1,204 @@
+# I/O constraints for the Raspberry Pi header and mikroBUS pads on the PolarFire SoC Discovery Kit
+# (MPFS095T, FCSG325). Written by Discovery/tools/make_pdc.py from Discovery/pins.csv.
+# The -io_std option is not in AN5165's own constraints file, and this file has not
+# been through Libero.
+# Bank 1 must be at 3.3 V (jumper J45, the default).
+
+set_io -port_name rpi_pad_io[0] \
+    -pin_name E18 \
+    -io_std LVCMOS33 \
+    -fixed true \
+    -DIRECTION BIDIRECTIONAL
+
+set_io -port_name rpi_pad_io[1] \
+    -pin_name F18 \
+    -io_std LVCMOS33 \
+    -fixed true \
+    -DIRECTION BIDIRECTIONAL
+
+set_io -port_name rpi_pad_io[2] \
+    -pin_name E12 \
+    -io_std LVCMOS33 \
+    -fixed true \
+    -DIRECTION BIDIRECTIONAL
+
+set_io -port_name rpi_pad_io[3] \
+    -pin_name D17 \
+    -io_std LVCMOS33 \
+    -fixed true \
+    -DIRECTION BIDIRECTIONAL
+
+set_io -port_name rpi_pad_io[4] \
+    -pin_name D18 \
+    -io_std LVCMOS33 \
+    -fixed true \
+    -DIRECTION BIDIRECTIONAL
+
+set_io -port_name rpi_pad_io[5] \
+    -pin_name B20 \
+    -io_std LVCMOS33 \
+    -fixed true \
+    -DIRECTION BIDIRECTIONAL
+
+set_io -port_name rpi_pad_io[6] \
+    -pin_name A15 \
+    -io_std LVCMOS33 \
+    -fixed true \
+    -DIRECTION BIDIRECTIONAL
+
+set_io -port_name rpi_pad_io[7] \
+    -pin_name A20 \
+    -io_std LVCMOS33 \
+    -fixed true \
+    -DIRECTION BIDIRECTIONAL
+
+set_io -port_name rpi_pad_io[8] \
+    -pin_name B21 \
+    -io_std LVCMOS33 \
+    -fixed true \
+    -DIRECTION BIDIRECTIONAL
+
+set_io -port_name rpi_pad_io[9] \
+    -pin_name B15 \
+    -io_std LVCMOS33 \
+    -fixed true \
+    -DIRECTION BIDIRECTIONAL
+
+set_io -port_name rpi_pad_io[10] \
+    -pin_name G18 \
+    -io_std LVCMOS33 \
+    -fixed true \
+    -DIRECTION BIDIRECTIONAL
+
+set_io -port_name rpi_pad_io[11] \
+    -pin_name E10 \
+    -io_std LVCMOS33 \
+    -fixed true \
+    -DIRECTION BIDIRECTIONAL
+
+set_io -port_name rpi_pad_io[12] \
+    -pin_name B19 \
+    -io_std LVCMOS33 \
+    -fixed true \
+    -DIRECTION BIDIRECTIONAL
+
+set_io -port_name rpi_pad_io[13] \
+    -pin_name B14 \
+    -io_std LVCMOS33 \
+    -fixed true \
+    -DIRECTION BIDIRECTIONAL
+
+set_io -port_name rpi_pad_io[14] \
+    -pin_name E13 \
+    -io_std LVCMOS33 \
+    -fixed true \
+    -DIRECTION BIDIRECTIONAL
+
+set_io -port_name rpi_pad_io[15] \
+    -pin_name F20 \
+    -io_std LVCMOS33 \
+    -fixed true \
+    -DIRECTION BIDIRECTIONAL
+
+set_io -port_name rpi_pad_io[16] \
+    -pin_name E21 \
+    -io_std LVCMOS33 \
+    -fixed true \
+    -DIRECTION BIDIRECTIONAL
+
+set_io -port_name rpi_pad_io[17] \
+    -pin_name F19 \
+    -io_std LVCMOS33 \
+    -fixed true \
+    -DIRECTION BIDIRECTIONAL
+
+set_io -port_name rpi_pad_io[18] \
+    -pin_name A19 \
+    -io_std LVCMOS33 \
+    -fixed true \
+    -DIRECTION BIDIRECTIONAL
+
+set_io -port_name rpi_pad_io[19] \
+    -pin_name B17 \
+    -io_std LVCMOS33 \
+    -fixed true \
+    -DIRECTION BIDIRECTIONAL
+
+set_io -port_name rpi_pad_io[20] \
+    -pin_name F21 \
+    -io_std LVCMOS33 \
+    -fixed true \
+    -DIRECTION BIDIRECTIONAL
+
+set_io -port_name mikrobus_an_pad_i \
+    -pin_name G12 \
+    -io_std LVCMOS33 \
+    -fixed true \
+    -DIRECTION INPUT
+
+set_io -port_name mikrobus_rst_pad_o \
+    -pin_name B16 \
+    -io_std LVCMOS33 \
+    -fixed true \
+    -DIRECTION OUTPUT
+
+set_io -port_name mikrobus_cs_pad_o \
+    -pin_name C16 \
+    -io_std LVCMOS33 \
+    -fixed true \
+    -DIRECTION OUTPUT
+
+set_io -port_name mikrobus_sck_pad_o \
+    -pin_name E17 \
+    -io_std LVCMOS33 \
+    -fixed true \
+    -DIRECTION OUTPUT
+
+set_io -port_name mikrobus_miso_pad_i \
+    -pin_name A18 \
+    -io_std LVCMOS33 \
+    -fixed true \
+    -DIRECTION INPUT
+
+set_io -port_name mikrobus_mosi_pad_o \
+    -pin_name E11 \
+    -io_std LVCMOS33 \
+    -fixed true \
+    -DIRECTION OUTPUT
+
+set_io -port_name mikrobus_pwm_pad_o \
+    -pin_name D13 \
+    -io_std LVCMOS33 \
+    -fixed true \
+    -DIRECTION OUTPUT
+
+set_io -port_name mikrobus_int_pad_i \
+    -pin_name G17 \
+    -io_std LVCMOS33 \
+    -fixed true \
+    -DIRECTION INPUT
+
+set_io -port_name mikrobus_rx_pad_i \
+    -pin_name E14 \
+    -io_std LVCMOS33 \
+    -fixed true \
+    -DIRECTION INPUT
+
+set_io -port_name mikrobus_tx_pad_o \
+    -pin_name E15 \
+    -io_std LVCMOS33 \
+    -fixed true \
+    -DIRECTION OUTPUT
+
+set_io -port_name mikrobus_scl_pad_io \
+    -pin_name D11 \
+    -io_std LVCMOS33 \
+    -fixed true \
+    -DIRECTION BIDIRECTIONAL
+
+set_io -port_name mikrobus_sda_pad_io \
+    -pin_name D12 \
+    -io_std LVCMOS33 \
+    -fixed true \
+    -DIRECTION BIDIRECTIONAL
+
