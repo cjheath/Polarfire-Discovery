@@ -15,7 +15,9 @@ Each fact carries a tag that says how you know it:
 
 The two IP cores are encrypted, so everything about their arithmetic is [HW].
 `an5165/corefft.py` and `an5165/dsp.py` implement what this page states, and
-`tests/data/` holds the vectors that prove it.
+`tests/data/` holds the vectors that prove it. `HDL/` holds a SystemVerilog
+rewrite of the control logic, with simulation models of the closed cores, that
+is tested against these same Python models.
 
 ## 1. What the design does
 
@@ -69,9 +71,10 @@ never sees it.
 
 Reset: `CORERESET_PF_C0` releases the fabric once the PLL locks and device
 initialisation finishes. The switch on `switch_i` goes through `Debounce` (a
-2-flop synchroniser and a 2^13-clock stable-input counter), which produces a
-pulse that is inverted into `EXT_RST_N`. Pressing that switch resets the whole
-DSP design, including the UART state machine. [RTL]
+2-flop synchroniser and a counter that needs the input to hold still for 4096
+clocks), which produces a two-clock pulse that is inverted into `EXT_RST_N`.
+Pressing that switch resets the whole DSP design, including the UART state
+machine. [RTL]
 
 ## 3. The wire protocol
 

@@ -27,3 +27,6 @@ build/
 *.swp
 .DS_Store
 Notes.txt
+
+# HDL simulation builds
+HDL/test/build/
