@@ -1,7 +1,7 @@
-// COREFIR_PF_C0.v  (compatibility wrapper)
+// COREFIR_PF_C0.sv  (compatibility wrapper)
 //
 // The core_fir clone under the module and port names Libero generates for
-// CoreFIR_PF, so HDL/ can use it in place of HDL/model/COREFIR_PF_C0.v.
+// CoreFIR_PF, so HDL/ can use it in place of HDL/model/COREFIR_PF_C0.sv.
 
 module COREFIR_PF_C0 (
   input  logic               CLK,

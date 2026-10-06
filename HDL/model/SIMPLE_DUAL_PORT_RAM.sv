@@ -1,4 +1,4 @@
-// SIMPLE_DUAL_PORT_RAM.v  (simulation model)
+// SIMPLE_DUAL_PORT_RAM.sv  (simulation model)
 //
 // Behavioural stand-in for the PolarFire PF_TPSRAM core as configured in
 // AN5165: one clock, one write port, one read port, 16-bit words.

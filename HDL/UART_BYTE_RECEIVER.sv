@@ -1,4 +1,4 @@
-// UART_BYTE_RECEIVER.v
+// UART_BYTE_RECEIVER.sv
 //
 // Reads one byte at a time from COREUART's parallel interface and presents it
 // with a valid/accept handshake. UART_IF uses it for every byte the host

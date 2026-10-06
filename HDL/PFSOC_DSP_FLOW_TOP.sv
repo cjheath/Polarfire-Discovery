@@ -1,4 +1,4 @@
-// PFSOC_DSP_FLOW_TOP.v
+// PFSOC_DSP_FLOW_TOP.sv
 //
 // Structural top of the DSP design: connects the protocol engine, the
 // sequencer, the five RAM buffers, the FIR and the FFT. In the original

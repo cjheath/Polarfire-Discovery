@@ -1,6 +1,6 @@
 // fir_lockstep.sv  (test)
 //
-// Drives core_fir and the behavioural CoreFIR model (HDL/model/COREFIR_PF_C0.v,
+// Drives core_fir and the behavioural CoreFIR model (HDL/model/COREFIR_PF_C0.sv,
 // renamed MODEL_COREFIR_PF_C0 by run_core_tests.py) with the same random
 // coefficients and samples, and compares their outputs on every clock.
 //

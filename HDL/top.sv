@@ -1,4 +1,4 @@
-// top.v  (testbench)
+// top.sv  (testbench)
 //
 // Self-checking testbench for the DSP design. It plays the host: it talks
 // bit-serial to COREUART_C0 exactly as a PC does (CoreDSP.md section 3) and

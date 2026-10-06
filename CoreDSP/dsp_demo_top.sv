@@ -5,9 +5,9 @@
 // logic in ../HDL/, and speaks the protocol of CoreDSP.md section 3 to the
 // same host tools (cli.py, gui.py) as the original board.
 //
-// Needed files: this directory's *.sv and compat/*.v, and from ../HDL:
-// UART_IF.v, UART_BYTE_RECEIVER.v, UART_BYTE_SENDER.v, FILTER_CONTROL_FSM.v and
-// PFSOC_DSP_FLOW_TOP.v. Read the .v files as SystemVerilog.
+// Needed files: this directory's *.sv and compat/*.sv, and from ../HDL:
+// UART_IF.sv, UART_BYTE_RECEIVER.sv, UART_BYTE_SENDER.sv, FILTER_CONTROL_FSM.sv and
+// PFSOC_DSP_FLOW_TOP.sv.
 //
 // ClockHz sets the UART's bit time; nothing else depends on the clock rate
 // except timing closure of the FIR's 64 multipliers.
@@ -42,7 +42,7 @@ module dsp_demo_top #(
   assign reset_n = reset_release_q[1];
   // verilator lint_on SYNCASYNCNET
 
-  // UART parallel interface, as in HDL/PFSOC_DSP_FLOW_TOP.v.
+  // UART parallel interface, as in HDL/PFSOC_DSP_FLOW_TOP.sv.
   logic [7:0] uart_rx_data;
   logic       uart_rx_ready;
   logic       uart_read_strobe_n;

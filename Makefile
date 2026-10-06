@@ -158,13 +158,13 @@ hdl-lockstep:
 hdl-fullspeed:
 	$(HDL_DRIVER) --serial-speed full --runs 1
 
-HDL_DESIGN_FILES := HDL/Debounce.v HDL/FILTER_CONTROL_FSM.v HDL/UART_IF.v \
-                    HDL/UART_BYTE_RECEIVER.v HDL/UART_BYTE_SENDER.v \
-                    HDL/PFSOC_DSP_FLOW_TOP.v
+HDL_DESIGN_FILES := HDL/Debounce.sv HDL/FILTER_CONTROL_FSM.sv HDL/UART_IF.sv \
+                    HDL/UART_BYTE_RECEIVER.sv HDL/UART_BYTE_SENDER.sv \
+                    HDL/PFSOC_DSP_FLOW_TOP.sv
 
 hdl-lint:
 	verilator --lint-only -Wall --top-module PFSOC_DSP_FLOW_TOP \
-	    $(HDL_DESIGN_FILES) $(wildcard HDL/model/*.v)
+	    $(HDL_DESIGN_FILES) $(wildcard HDL/model/*.sv)
 
 # Each of these runs a test that is meant to fail, and succeeds only if it
 # fails with the message that shows the check caught the fault (a build error

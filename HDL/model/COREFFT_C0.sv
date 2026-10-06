@@ -1,4 +1,4 @@
-// COREFFT_C0.v  (simulation model)
+// COREFFT_C0.sv  (simulation model)
 //
 // Behavioural model of the CoreFFT core as configured in AN5165: a 256-point
 // forward FFT with 16-bit data and conditional block scaling. The arithmetic

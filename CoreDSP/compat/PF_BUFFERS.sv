@@ -1,4 +1,4 @@
-// PF_BUFFERS.v  (compatibility wrappers)
+// PF_BUFFERS.sv  (compatibility wrappers)
 //
 // The five RAM buffers of the design (CoreDSP.md section 4) under the module
 // and port names Libero generates, built on core_ram_sdp, so a build needs no

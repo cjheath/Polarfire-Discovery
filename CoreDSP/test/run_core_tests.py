@@ -141,18 +141,18 @@ def run_lockstep(name: str, top: str, files, model_files, extra_args, params=())
 
 def run_fir(args) -> int:
     files = [lambda build: mutated(args, "core_fir.sv", build), *core_files("test/fir_lockstep.sv")]
-    return run_lockstep("fir", "fir_lockstep", files, ["COREFIR_PF_C0.v"],
+    return run_lockstep("fir", "fir_lockstep", files, ["COREFIR_PF_C0.sv"],
                         [f"+seed={args.seed}", f"+cycles={args.cycles}"])
 
 
 def run_uart(args) -> int:
     files = [lambda build: mutated(args, "core_uart.sv", build),
-             *core_files("test/uart_lockstep.sv", "compat/COREUART_C0.v")]
+             *core_files("test/uart_lockstep.sv", "compat/COREUART_C0.sv")]
     status = 0
     for index, (holding, latency) in enumerate(((1, 3), (0, 3), (1, 1), (1, 2))):
         print(f"UART: holding register {holding}, latency {latency}")
         params = [f"-GHoldingRegister={holding}", f"-GLatency={latency}"]
-        status |= run_lockstep("uart", "uart_lockstep", files, ["COREUART_C0.v"],
+        status |= run_lockstep("uart", "uart_lockstep", files, ["COREUART_C0.sv"],
                                [f"+seed={args.seed + index}", f"+cycles={args.cycles}"], params)
     return status
 
@@ -172,10 +172,10 @@ def run_demo(args) -> int:
     build.mkdir(parents=True, exist_ok=True)
     runs = hdl_driver.make_runs(args.seed)[:args.runs]
     hdl_driver.write_stimulus_and_golden(runs, build / "stimulus.txt", build / "golden.txt")
-    files = [str(ROOT / "HDL" / n) for n in ("top.v", "PFSOC_DSP_FLOW_TOP.v", "UART_IF.v", "UART_BYTE_RECEIVER.v",
-                                             "UART_BYTE_SENDER.v", "FILTER_CONTROL_FSM.v")]
+    files = [str(ROOT / "HDL" / n) for n in ("top.sv", "PFSOC_DSP_FLOW_TOP.sv", "UART_IF.sv", "UART_BYTE_RECEIVER.sv",
+                                             "UART_BYTE_SENDER.sv", "FILTER_CONTROL_FSM.sv")]
     files += core_files(*CORE_FILES, "dsp_demo_top.sv")
-    files += [str(p) for p in sorted((CORE / "compat").glob("*.v")) if p.name != "COREUART_C0.v"]
+    files += [str(p) for p in sorted((CORE / "compat").glob("*.sv")) if p.name != "COREUART_C0.sv"]
     if not hdl_driver.build_simulation(build, "testbench", files, ["-DDEMO_TOP"], []):
         return 1
     return hdl_driver.run_simulation(build, [f"+stimulus={build / 'stimulus.txt'}", f"+golden={build / 'golden.txt'}",
@@ -189,9 +189,9 @@ def run_lint(args) -> int:
                        ("core_uart", ["core_uart.sv"])):
         command = ["verilator", "--lint-only", "-Wall", "--top-module", top, *core_files(*names)]
         status |= subprocess.run(command).returncode
-    compat = sorted(str(p) for p in (CORE / "compat").glob("*.v"))
-    hdl = [str(ROOT / "HDL" / n) for n in ("PFSOC_DSP_FLOW_TOP.v", "UART_IF.v", "UART_BYTE_RECEIVER.v",
-                                             "UART_BYTE_SENDER.v", "FILTER_CONTROL_FSM.v")]
+    compat = sorted(str(p) for p in (CORE / "compat").glob("*.sv"))
+    hdl = [str(ROOT / "HDL" / n) for n in ("PFSOC_DSP_FLOW_TOP.sv", "UART_IF.sv", "UART_BYTE_RECEIVER.sv",
+                                             "UART_BYTE_SENDER.sv", "FILTER_CONTROL_FSM.sv")]
     command = ["verilator", "--lint-only", "-Wall", "--top-module", "dsp_demo_top",
                *core_files(*CORE_FILES, "dsp_demo_top.sv"), *compat, *hdl]
     status |= subprocess.run(command).returncode

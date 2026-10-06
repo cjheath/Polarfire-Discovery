@@ -1,4 +1,4 @@
-// Debounce.v
+// Debounce.sv
 //
 // Turns a noisy push-button level into a short, clean pulse. CoreDSP.md
 // section 2 ("Clocks, reset and pins") describes where the pulse goes: it is

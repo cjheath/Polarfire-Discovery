@@ -2,8 +2,8 @@
 //
 // UART with COREUART's parallel (non-FIFO) interface in the configuration the
 // AN5165 design uses: 8 data bits, no parity, one stop bit, least significant
-// bit first. CoreDSP.md section 3 and HDL/UART_BYTE_RECEIVER.v and
-// HDL/UART_BYTE_SENDER.v describe how the design uses the interface.
+// bit first. CoreDSP.md section 3 and HDL/UART_BYTE_RECEIVER.sv and
+// HDL/UART_BYTE_SENDER.sv describe how the design uses the interface.
 //
 // Bit time
 //   bit_clocks_i clocks per serial bit, an input so a baud rate can be set at

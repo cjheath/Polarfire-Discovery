@@ -1,4 +1,4 @@
-// UART_IF.v
+// UART_IF.sv
 //
 // Host protocol engine. Implements the byte protocol in CoreDSP.md section 3
 // ("The wire protocol") on top of two byte helpers, and moves the data between

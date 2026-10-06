@@ -1,7 +1,7 @@
 // uart_lockstep.sv  (test)
 //
 // Drives COREUART_C0 (CoreDSP/compat, built on core_uart) and the behavioural
-// UART model (HDL/model/COREUART_C0.v, renamed MODEL_COREUART_C0 by
+// UART model (HDL/model/COREUART_C0.sv, renamed MODEL_COREUART_C0 by
 // run_core_tests.py) with the same random serial frames, glitches, read and
 // write strobes and data, and compares every output on every clock.
 //

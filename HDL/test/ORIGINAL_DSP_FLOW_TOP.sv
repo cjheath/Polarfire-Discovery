@@ -1,4 +1,4 @@
-// ORIGINAL_DSP_FLOW_TOP.v  (test support)
+// ORIGINAL_DSP_FLOW_TOP.sv  (test support)
 //
 // Wires the original Microchip RTL (VerilogCode/UART_IF.v and
 // FILTER_CONTROL_FSM.v, copied under the names ORIGINAL_UART_IF and

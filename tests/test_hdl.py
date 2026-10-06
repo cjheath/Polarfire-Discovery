@@ -64,9 +64,9 @@ def test_lockstep_fails_when_the_sequencer_changes(tmp_path):
 
 
 def test_design_files_are_lint_clean():
-    files = ["Debounce.v", "FILTER_CONTROL_FSM.v", "UART_IF.v", "UART_BYTE_RECEIVER.v",
-             "UART_BYTE_SENDER.v", "PFSOC_DSP_FLOW_TOP.v"]
-    models = sorted(str(p) for p in (HDL / "model").glob("*.v"))
+    files = ["Debounce.sv", "FILTER_CONTROL_FSM.sv", "UART_IF.sv", "UART_BYTE_RECEIVER.sv",
+             "UART_BYTE_SENDER.sv", "PFSOC_DSP_FLOW_TOP.sv"]
+    models = sorted(str(p) for p in (HDL / "model").glob("*.sv"))
     lint = subprocess.run(
         ["verilator", "--lint-only", "-Wall", "--top-module", "PFSOC_DSP_FLOW_TOP",
          *[str(HDL / f) for f in files], *models],

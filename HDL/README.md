@@ -13,19 +13,19 @@ You can simulate it today. You cannot build it for the board without Libero
 
 | File | What it is | Replaces |
 |---|---|---|
-| `UART_IF.v` | Host protocol engine: connect, run, coefficients, samples, results | `UART_IF.v` |
-| `UART_BYTE_RECEIVER.v` | One byte in from COREUART, with a valid/accept handshake | part of `UART_IF.v` |
-| `UART_BYTE_SENDER.v` | One byte out to COREUART, with a request/done handshake | part of `UART_IF.v` |
-| `FILTER_CONTROL_FSM.v` | Sequencer for one filter-and-FFT run | `FILTER_CONTROL_FSM.v` |
-| `Debounce.v` | Push-button debouncer that drives the fabric reset | `Debounce.v` |
-| `PFSOC_DSP_FLOW_TOP.v` | Connects the above to the buffers, FIR and FFT | the SmartDesign of the same name |
-| `top.v` | Self-checking testbench (module `testbench`) | `src_stimulus/top.v` |
+| `UART_IF.sv` | Host protocol engine: connect, run, coefficients, samples, results | `UART_IF.v` |
+| `UART_BYTE_RECEIVER.sv` | One byte in from COREUART, with a valid/accept handshake | part of `UART_IF.v` |
+| `UART_BYTE_SENDER.sv` | One byte out to COREUART, with a request/done handshake | part of `UART_IF.v` |
+| `FILTER_CONTROL_FSM.sv` | Sequencer for one filter-and-FFT run | `FILTER_CONTROL_FSM.v` |
+| `Debounce.sv` | Push-button debouncer that drives the fabric reset | `Debounce.v` |
+| `PFSOC_DSP_FLOW_TOP.sv` | Connects the above to the buffers, FIR and FFT | the SmartDesign of the same name |
+| `top.sv` | Self-checking testbench (module `testbench`) | `src_stimulus/top.v` |
 | `model/` | Behavioural models of the closed vendor cores: FIR, FFT, UART, RAM | nothing (simulation only) |
 | `../CoreDSP/` | Synthesizable versions of those cores, a demo top, and their tests | the vendor cores |
 | `test/` | Simulation driver, lockstep comparison, original-RTL wrapper | nothing (simulation only) |
 
-The files are named as the originals, but they hold SystemVerilog, so tell
-your tools to read `.v` files as SystemVerilog.
+The files keep the originals' names with the `.sv` extension, as all SystemVerilog
+in this repository does. Microchip's originals are plain Verilog (`.v`).
 
 ## Style
 
@@ -104,7 +104,7 @@ pytest -m hdl                                      # all of the above as tests
 ```
 
 `run_simulation.py` writes a stimulus file, works out the expected results with
-the Python emulation (`an5165.dsp.reference_fir_fft`), builds `top.v` with
+the Python emulation (`an5165.dsp.reference_fir_fft`), builds `top.sv` with
 Verilator and runs it. The testbench plays the host: it sends the bytes
 bit-serially through the UART model, runs the protocol, and compares every
 result word with the expected one. It checks the FIR output from sample 47 on
@@ -154,12 +154,13 @@ results with the original RTL, not measured at clock level:
 
 I could not do this, and none of it is tested.
 
-- The design is a replacement for `PFSOC_DSP_FLOW_TOP`: `PFSOC_DSP_FLOW_TOP.v`
+- The design is a replacement for `PFSOC_DSP_FLOW_TOP`: `PFSOC_DSP_FLOW_TOP.sv`
   instantiates the vendor cores by name, so in Libero you leave out `model/`
   and use the generated cores.
-- Libero's project must read `.v` files as SystemVerilog. The shipped
-  `script.tcl` creates a Verilog project; I do not know which setting changes
-  that.
+- The files are SystemVerilog (`.sv`). The shipped `script.tcl` creates a
+  Verilog project (`-hdl "VERILOG"`); I do not know whether Libero needs
+  another setting to read `.sv` files, or which of the language features used
+  here its Synplify synthesis accepts.
 - The board-level `top` (SmartDesign `top.tcl`) is not rewritten. It connects:
   `REF_CLK_0` through `CLKINT` to `PF_CCC_C0`; `OUT0_FABCLK_0` (200 MHz) to
   the clock of `CORERESET_PF_C0`, `COREUART_C0`, `Debounce` and

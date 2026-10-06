@@ -20,12 +20,12 @@ board, bit for bit, as that document describes.
 | `core_uart.sv` | UART with COREUART's parallel interface |
 | `core_ram_sdp.sv` | Simple dual-port RAM that infers block RAM |
 | `dsp_demo_top.sv` | The whole demo: clock, reset, two UART pins |
-| `compat/COREUART_C0.v`, `COREFIR_PF_C0.v`, `COREFFT_C0.v` | Wrappers with Libero's module and port names |
-| `compat/PF_BUFFERS.v` | The five RAM buffers, in Libero's names, on `core_ram_sdp` |
+| `compat/COREUART_C0.sv`, `COREFIR_PF_C0.sv`, `COREFFT_C0.sv` | Wrappers with Libero's module and port names |
+| `compat/PF_BUFFERS.sv` | The five RAM buffers, in Libero's names, on `core_ram_sdp` |
 | `tools/generate_twiddle_rom.py` | Regenerates the twiddle ROM from `an5165/corefft.py` |
 | `test/` | Testbenches and the driver `run_core_tests.py` |
 
-The `compat/` wrappers let `../HDL/PFSOC_DSP_FLOW_TOP.v` use these cores
+The `compat/` wrappers let `../HDL/PFSOC_DSP_FLOW_TOP.sv` use these cores
 unchanged, in place of the behavioural models in `../HDL/model/`.
 
 ## The cores
@@ -45,7 +45,7 @@ each stage it scales by 1/2 when any component of the stage's input leaves
 the two's-complement range (CoreDSP.md section 7.3). Output starts 1066 clocks
 after the last input. The AN5165 sequencer only starts waiting for output 641
 clocks after the FFT's last input (it streams the other 640 FIR output words
-first, `HDL/FILTER_CONTROL_FSM.v`), so output must start no sooner than that;
+first, `HDL/FILTER_CONTROL_FSM.sv`), so output must start no sooner than that;
 the test checks it.
 
 ### `core_fir`
@@ -82,11 +82,11 @@ For a complete design with two UART pins, give your tools these files and set
 
 - from this directory: `core_ram_sdp.sv`, `core_fft_twiddle_rom.sv`,
   `core_fft.sv`, `core_fir.sv`, `core_uart.sv`, `dsp_demo_top.sv`, and
-  `compat/*.v` except `COREUART_C0.v` (which the demo top does not use);
-- from `../HDL/`: `PFSOC_DSP_FLOW_TOP.v`, `UART_IF.v`, `UART_BYTE_RECEIVER.v`,
-  `UART_BYTE_SENDER.v` and `FILTER_CONTROL_FSM.v`.
+  `compat/*.sv` except `COREUART_C0.sv` (which the demo top does not use);
+- from `../HDL/`: `PFSOC_DSP_FLOW_TOP.sv`, `UART_IF.sv`, `UART_BYTE_RECEIVER.sv`,
+  `UART_BYTE_SENDER.sv` and `FILTER_CONTROL_FSM.sv`.
 
-Read the `.v` files as SystemVerilog. Set the `ClockHz` and `BaudRate`
+Set the `ClockHz` and `BaudRate`
 parameters of `dsp_demo_top` for your clock; the default is 200 MHz and 115,200
 baud. Talk to it with `cli.py` or `gui.py` as with the board, remembering
 that it answers the connect byte only once after reset.

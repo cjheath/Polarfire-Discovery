@@ -1,4 +1,4 @@
-// UART_BYTE_SENDER.v
+// UART_BYTE_SENDER.sv
 //
 // Writes one byte at a time to COREUART's parallel interface. UART_IF uses it
 // for every byte it sends to the host (CoreDSP.md section 3).

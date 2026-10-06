@@ -1,4 +1,4 @@
-// COREUART_C0.v  (simulation model)
+// COREUART_C0.sv  (simulation model)
 //
 // Behavioural model of the COREUART core in the configuration AN5165 uses:
 // 8 data bits, no parity, one stop bit, parallel (non-FIFO) interface.

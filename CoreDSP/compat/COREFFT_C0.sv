@@ -1,7 +1,7 @@
-// COREFFT_C0.v  (compatibility wrapper)
+// COREFFT_C0.sv  (compatibility wrapper)
 //
 // The core_fft clone under the module and port names Libero generates for
-// CoreFFT, so HDL/ can use it in place of HDL/model/COREFFT_C0.v.
+// CoreFFT, so HDL/ can use it in place of HDL/model/COREFFT_C0.sv.
 //
 // The design ties READ_OUTP high, and core_fft always streams its output, so
 // READ_OUTP only gates DATAO_VALID here. SLOWCLK is unused.

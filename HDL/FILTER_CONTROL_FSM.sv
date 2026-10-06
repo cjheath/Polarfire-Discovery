@@ -1,4 +1,4 @@
-// FILTER_CONTROL_FSM.v
+// FILTER_CONTROL_FSM.sv
 //
 // Sequencer for one filter-and-FFT run. See CoreDSP.md section 5
 // ("The sequencer") for the signal-by-signal description this file follows.

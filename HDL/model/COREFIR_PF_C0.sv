@@ -1,4 +1,4 @@
-// COREFIR_PF_C0.v  (simulation model)
+// COREFIR_PF_C0.sv  (simulation model)
 //
 // Behavioural model of the CoreFIR_PF core as configured in AN5165: 127 taps,
 // symmetric, 16-bit signed data and coefficients, 48-bit output. The

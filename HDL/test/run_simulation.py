@@ -37,10 +37,10 @@ from an5165.protocol import N_COEFFS, N_SAMPLES  # noqa: E402
 SKIP = 65536  # golden value that tells the testbench not to check a word
 
 NEW_DESIGN_FILES = [
-    "top.v", "PFSOC_DSP_FLOW_TOP.v", "UART_IF.v", "UART_BYTE_RECEIVER.v",
-    "UART_BYTE_SENDER.v", "FILTER_CONTROL_FSM.v", "Debounce.v",
+    "top.sv", "PFSOC_DSP_FLOW_TOP.sv", "UART_IF.sv", "UART_BYTE_RECEIVER.sv",
+    "UART_BYTE_SENDER.sv", "FILTER_CONTROL_FSM.sv", "Debounce.sv",
 ]
-MODEL_FILES = sorted(p.name for p in (HDL / "model").glob("*.v"))
+MODEL_FILES = sorted(p.name for p in (HDL / "model").glob("*.sv"))
 
 
 def make_runs(seed: int):
@@ -104,8 +104,8 @@ def prepare_original(build: pathlib.Path):
         # simulator would hold stale data. Use the synthesised meaning.
         text = text.replace("always@(R_ADDR)", "always @*")
         (out / ("ORIGINAL_" + name)).write_text(text)
-    shutil.copy(HDL / "test" / "ORIGINAL_DSP_FLOW_TOP.v", out / "ORIGINAL_DSP_FLOW_TOP.v")
-    return {p.name: str(p) for p in out.glob("*.v")}
+    shutil.copy(HDL / "test" / "ORIGINAL_DSP_FLOW_TOP.sv", out / "ORIGINAL_DSP_FLOW_TOP.sv")
+    return {p.name: str(p) for p in out.iterdir() if p.suffix in (".v", ".sv")}
 
 
 def main() -> int:
@@ -141,14 +141,14 @@ def main() -> int:
 
     if args.lockstep:
         originals = prepare_original(build)
-        sequencer = HDL / "FILTER_CONTROL_FSM.v"
+        sequencer = HDL / "FILTER_CONTROL_FSM.sv"
         if args.mutate_sequencer:
-            mutated = build / "MUTATED_FILTER_CONTROL_FSM.v"
+            mutated = build / "MUTATED_FILTER_CONTROL_FSM.sv"
             text = sequencer.read_text()
             assert "FftFirstInputAddress = 128" in text
             mutated.write_text(text.replace("FftFirstInputAddress = 128", "FftFirstInputAddress = 129"))
             sequencer = mutated
-        files = [str(sequencer), str(HDL / "Debounce.v"),
+        files = [str(sequencer), str(HDL / "Debounce.sv"),
                  originals["ORIGINAL_FILTER_CONTROL_FSM.v"], originals["ORIGINAL_Debounce.v"],
                  str(HDL / "test" / "lockstep.sv")]
         if not build_simulation(build, "lockstep", files, [], []):
@@ -170,14 +170,14 @@ def main() -> int:
         core = ROOT / "CoreDSP"
         files += [str(core / n) for n in ("core_ram_sdp.sv", "core_fft_twiddle_rom.sv", "core_fft.sv",
                                           "core_fir.sv", "core_uart.sv")]
-        files += [str(p) for p in sorted((core / "compat").glob("*.v"))]
+        files += [str(p) for p in sorted((core / "compat").glob("*.sv"))]
     else:
         files += [str(HDL / "model" / n) for n in MODEL_FILES]
     top_module = "PFSOC_DSP_FLOW_TOP"
     if args.original:
         originals = prepare_original(build)
         files += [originals[n] for n in ("ORIGINAL_UART_IF.v", "ORIGINAL_FILTER_CONTROL_FSM.v",
-                                         "ORIGINAL_DSP_FLOW_TOP.v")]
+                                         "ORIGINAL_DSP_FLOW_TOP.sv")]
         top_module = "ORIGINAL_DSP_FLOW_TOP"
     defines = [f"-DDSP_FLOW_TOP_MODULE={top_module}"]
     params = [f"-GUartRxClearClocks={args.uart_latency}", f"-GUartTxAcceptClocks={args.uart_latency}"]

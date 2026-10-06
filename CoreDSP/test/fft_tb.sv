@@ -22,7 +22,7 @@ module fft_tb;
 
   // The sequencer finishes streaming at stream address 1023, which is 640
   // clocks after the FFT's last input (address 383), and enters its wait on
-  // the next clock (HDL/FILTER_CONTROL_FSM.v); output must not start before
+  // the next clock (HDL/FILTER_CONTROL_FSM.sv); output must not start before
   // that.
   localparam int unsigned MinimumLatency = 641;
 
