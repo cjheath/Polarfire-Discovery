@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Merge the schematic ball table, the user guide's pin tables and AN5165's pin file.
 
-    .venv/bin/python Discovery/tools/build_pin_map.py \\
+    .venv/bin/python Board/tools/build_pin_map.py \\
         BALLS.csv GUIDE.csv AN5165.pdc NETS.csv OUT.csv
 
 BALLS.csv is from schematic_balls.py, GUIDE.csv from guide_pins.py and NETS.csv is
-Discovery/schematic_nets.csv, which was read by eye from the schematic drawing.
+Board/schematic_nets.csv, which was read by eye from the schematic drawing.
 The result has
 one row per FPGA user I/O ball, with what the documents say it connects to. Signal
 names come from three places, recorded in the "source" column:

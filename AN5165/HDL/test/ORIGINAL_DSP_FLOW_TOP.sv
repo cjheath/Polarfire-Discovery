@@ -1,6 +1,6 @@
 // ORIGINAL_DSP_FLOW_TOP.sv  (test support)
 //
-// Wires the original Microchip RTL (VerilogCode/UART_IF.v and
+// Wires the original Microchip RTL (the original UART_IF.v and
 // FILTER_CONTROL_FSM.v, copied under the names ORIGINAL_UART_IF and
 // ORIGINAL_FILTERCONTROL_FSM by run_simulation.py) to the same models and
 // buffers as PFSOC_DSP_FLOW_TOP, following the connections in the original

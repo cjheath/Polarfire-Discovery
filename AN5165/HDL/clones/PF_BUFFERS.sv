@@ -1,6 +1,6 @@
 // PF_BUFFERS.sv  (compatibility wrappers)
 //
-// The five RAM buffers of the design (CoreDSP.md section 4) under the module
+// The five RAM buffers of the design (AN5165/DemoHardware.md section 4) under the module
 // and port names Libero generates, built on core_ram_sdp, so a build needs no
 // vendor RAM cores. Each is a simple dual-port RAM of 16-bit words: a write
 // when W_EN is high, and a synchronous read when R_EN is high that holds R_DATA

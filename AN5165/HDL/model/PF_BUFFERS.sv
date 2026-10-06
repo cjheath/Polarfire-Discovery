@@ -1,6 +1,6 @@
 // PF_BUFFERS.sv  (simulation model)
 //
-// The five RAM buffers of the design (CoreDSP.md section 4), under the module
+// The five RAM buffers of the design (AN5165/DemoHardware.md section 4), under the module
 // and port names Libero generates for them, so PFSOC_DSP_FLOW_TOP instantiates
 // the same names in simulation and in a Libero build.
 

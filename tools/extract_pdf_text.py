@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write the text of PDFs to text files, one "===== PAGE n of N =====" marker per page.
 
-    .venv/bin/python Discovery/tools/extract_pdf_text.py OUT_DIR file.pdf [file.pdf ...]
+    .venv/bin/python tools/extract_pdf_text.py OUT_DIR file.pdf [file.pdf ...]
 
 Needs pypdf. Microchip's Discovery Kit user guide is AES-encrypted (it opens
 without a password), so pypdf also needs the cryptography package. On an Intel

@@ -5,7 +5,7 @@
 //   - A write happens on the clock edge when write_enable_i is high.
 //   - A read happens on the clock edge when read_enable_i is high; the data
 //     appears on read_data_o after that edge and holds until the next read.
-// See CoreDSP.md section 4. Not part of the design: Libero supplies the real
+// See AN5165/DemoHardware.md section 4. Not part of the design: Libero supplies the real
 // RAM.
 
 module SIMPLE_DUAL_PORT_RAM #(

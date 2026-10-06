@@ -1,4 +1,4 @@
-# CoreDSP: the AN5165 DSP block, from the wires up
+# The AN5165 demo hardware, from the wires up
 
 This page describes the hardware in Microchip's AN5165 demo (a UART-driven
 FIR filter followed by a 256-point FFT on a PolarFire SoC Discovery Kit) in
@@ -14,11 +14,11 @@ Each fact carries a tag that says how you know it:
   where it says so.
 
 The two IP cores are encrypted, so everything about their arithmetic is [HW].
-`an5165/corefft.py` and `an5165/dsp.py` implement what this page states, and
-`tests/data/` holds the vectors that prove it. `HDL/` holds a SystemVerilog
-rewrite of the control logic, with simulation models of the closed cores, that
-is tested against these same Python models, and `CoreDSP/` holds synthesizable
-SystemVerilog versions of the UART, FIR and FFT cores.
+`../CoreIP/model/corefft.py` and `driver/an5165/dsp.py` implement what this page states, and
+`../CoreIP/test/data/` and `driver/tests/data/` hold the vectors that prove it. `HDL/` holds a
+SystemVerilog rewrite of the control logic, which is tested against these same Python models and
+against simulation models of the closed cores (`../CoreIP/model/`), and `../CoreIP/` holds
+synthesizable SystemVerilog versions of the UART, FIR and FFT cores.
 
 ## 1. What the design does
 
@@ -313,21 +313,21 @@ you: the requirement is that the 256 stored words equal the table above.
 
 ## 8. Checking a design against the board
 
-`tests/data/corefft_golden.npz` holds 303 hardware vectors (a 256-sample
+`../CoreIP/test/data/corefft_golden.npz` holds 303 hardware vectors (a 256-sample
 window with the board's `re` and `im` results in UART order). They cover single
 impulses at many offsets and amplitudes, DC and amplitude sweeps, stage
 threshold boundaries at every stage, positive and negative extremes, random and
 structured signals, and signals chosen so that a sum or magnitude test would
-disagree with the real rule. `tests/data/fir_fft_sequence.npz` holds 14
+disagree with the real rule. `driver/tests/data/fir_fft_sequence.npz` holds 14
 realistic filter-and-signal runs with previous-run history, for the whole chain.
 
-`python probes/replay_corefft_golden.py ftdi://0x1514:0x2008/4` replays them on
-a real board. `pytest tests/test_corefft.py` checks the model against them
+`python probes/replay_corefft_golden.py ftdi://0x1514:0x2008/4` (run in `driver/`) replays them
+on a real board. `pytest AN5165/driver/tests/test_reference_model.py` checks the model against them
 without hardware.
 
 ## 9. The host side
 
-All of this lives in `an5165/`:
+All of this lives in `driver/an5165/` (`corefft.py` is in `../CoreIP/model/`):
 
 | Module | What it gives you |
 |---|---|
@@ -345,7 +345,7 @@ To reach the board from macOS, the FlashPro5 enumerates as `0x1514:0x2008` and
 macOS has no serial driver for it, so you use libusb through `pyftdi`:
 `ftdi://0x1514:0x2008/4`. Interface 4 carries the UART; interface 3 is a
 separate factory test console. The tools are `cli.py` (one run, with a
-bit-exact check), `gui.py` (the PySide6 GUI) and the scripts in `probes/`.
+bit-exact check), `gui.py` (the PySide6 GUI) and the scripts in `probes/`, all in `driver/`.
 
 ## 10. Rebuilding the firmware
 
@@ -409,3 +409,24 @@ sections 6 and 7.
   testbench simulates 250 MHz. Nobody has measured the clock with a frequency
   counter.
 - The firmware rebuild flow (section 10), which has not been run.
+
+## Appendix: the Libero components in the design
+
+These are not on the board; they live in the FPGA and come from the Libero
+scripts [AN]:
+
+| Resource | Where seen | What it is |
+|---|---|---|
+| PF_CCC_C0 | `PF_CCC_C0.tcl` | PLL and clock conditioning: reference 50 MHz, outputs declared as 200 MHz (`CLK`) and 25 MHz (`SLOWCLK`) |
+| COREUART_C0 | `COREUART_C0.tcl` | UART, 115,200 baud from `BAUD_VAL` 107 and fraction 4 |
+| COREFIR_PF_C0 | `COREFIR_PF_C0.tcl` | 127-tap symmetric FIR, 16-bit, 48-bit output |
+| COREFFT_C0 | `COREFFT_C0.tcl` | 256-point FFT, 16-bit |
+| PF_TPSRAM x5 | `PF_*_BUF.tcl` | block RAMs for the coefficient, input, output and FFT buffers |
+| CORERESET_PF_C0 | `CORERESET_PF_C0.tcl` | reset sequencing (waits for PLL lock and device initialisation) |
+| PFSOC_INIT_MONITOR_C0 | `PFSOC_INIT_MONITOR_C0.tcl` | reports device initialisation; has settings for banks 0, 1, 7 and 8 |
+| CLKINT, INV | `top.tcl` | a clock buffer and an inverter |
+
+This page and `../CoreIP/` describe the UART, FIR and FFT in detail. The
+schematic's bank 2 symbol lists MMUART 1, 2 and 4, `SPI_1` and `I2C_0` as the
+alternate functions of its balls; the board wires only MMUART_1 and MMUART_4
+(FTDI UARTs B and C) and the Raspberry Pi header's SPI and ID balls (`../Board/README.md` sections 4.5 and 4.11).

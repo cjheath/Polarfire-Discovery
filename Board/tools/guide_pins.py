@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Read the pin tables of the Discovery Kit user guide (Appendix B) into a CSV.
 
-    .venv/bin/python Discovery/tools/guide_pins.py GUIDE.txt OUT.csv
+    .venv/bin/python Board/tools/guide_pins.py GUIDE.txt OUT.csv
 
 GUIDE.txt is the output of extract_pdf_text.py for the user guide (DS50003630).
 Each row is one connection: block, connector, connector pin, FPGA ball. Rails and

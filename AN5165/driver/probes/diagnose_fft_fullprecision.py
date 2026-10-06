@@ -12,7 +12,7 @@ search over the already-truncated fir_out (diagnose_fft_window_real.py)
 found no good match at all, so this tests a structurally different
 hypothesis rather than just more window offsets.
 
-Usage: python tests/diagnose_fft_fullprecision.py [ftdi-url]
+Usage: python probes/diagnose_fft_fullprecision.py [ftdi-url]
 Default port: ftdi://0x1514:0x2008/4
 """
 

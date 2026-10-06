@@ -8,7 +8,7 @@ many nearby offsets looked similarly plausible. Since FIR is already proven
 bit-exact against real hardware, hardware's own fir_out from this run IS
 the ground truth -- no separate software model needed for it.
 
-Usage: python tests/diagnose_fft_window_real.py [ftdi-url]
+Usage: python probes/diagnose_fft_window_real.py [ftdi-url]
 Default port: ftdi://0x1514:0x2008/4
 """
 

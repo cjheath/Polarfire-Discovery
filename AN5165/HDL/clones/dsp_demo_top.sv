@@ -2,7 +2,7 @@
 //
 // The complete AN5165 DSP demo for any FPGA: a clock, a reset and two UART
 // pins. It joins the UART, FIR and FFT cores of this directory to the control
-// logic in ../HDL/, and speaks the protocol of CoreDSP.md section 3 to the
+// logic in AN5165/HDL/, and speaks the protocol of AN5165/DemoHardware.md section 3 to the
 // same host tools (cli.py, gui.py) as the original board.
 //
 // Needed files: this directory's *.sv and compat/*.sv, and from ../HDL:
@@ -42,7 +42,7 @@ module dsp_demo_top #(
   assign reset_n = reset_release_q[1];
   // verilator lint_on SYNCASYNCNET
 
-  // UART parallel interface, as in HDL/PFSOC_DSP_FLOW_TOP.sv.
+  // UART parallel interface, as in AN5165/HDL/PFSOC_DSP_FLOW_TOP.sv.
   logic [7:0] uart_rx_data;
   logic       uart_rx_ready;
   logic       uart_read_strobe_n;

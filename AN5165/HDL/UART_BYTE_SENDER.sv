@@ -1,7 +1,7 @@
 // UART_BYTE_SENDER.sv
 //
 // Writes one byte at a time to COREUART's parallel interface. UART_IF uses it
-// for every byte it sends to the host (CoreDSP.md section 3).
+// for every byte it sends to the host (AN5165/DemoHardware.md section 3).
 //
 // COREUART interface contract:
 //   - uart_tx_ready_i is high while COREUART can accept a byte.

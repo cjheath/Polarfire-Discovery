@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """List the FPGA balls and their functions from the extracted Discovery Kit schematic text.
 
-    .venv/bin/python Discovery/tools/schematic_balls.py SCHEMATIC.txt OUT.csv
+    .venv/bin/python Board/tools/schematic_balls.py SCHEMATIC.txt OUT.csv
 
 The schematic draws the MPFS095T-1FCSG325E as several symbols; each pin is text
 like "HSIO71NB0" next to its ball ("W21"), and the extractor glues them together.

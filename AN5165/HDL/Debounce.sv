@@ -1,6 +1,6 @@
 // Debounce.sv
 //
-// Turns a noisy push-button level into a short, clean pulse. CoreDSP.md
+// Turns a noisy push-button level into a short, clean pulse. AN5165/DemoHardware.md
 // section 2 ("Clocks, reset and pins") describes where the pulse goes: it is
 // inverted and drives the fabric reset input of the DSP design.
 //

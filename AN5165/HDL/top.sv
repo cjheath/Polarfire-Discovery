@@ -1,7 +1,7 @@
 // top.sv  (testbench)
 //
 // Self-checking testbench for the DSP design. It plays the host: it talks
-// bit-serial to COREUART_C0 exactly as a PC does (CoreDSP.md section 3) and
+// bit-serial to COREUART_C0 exactly as a PC does (AN5165/DemoHardware.md section 3) and
 // checks the answers.
 //
 // Test script:

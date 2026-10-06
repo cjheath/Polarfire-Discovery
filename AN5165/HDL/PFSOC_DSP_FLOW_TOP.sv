@@ -3,7 +3,7 @@
 // Structural top of the DSP design: connects the protocol engine, the
 // sequencer, the five RAM buffers, the FIR and the FFT. In the original
 // design this is a Libero SmartDesign (PFSOC_DSP_FLOW_TOP.tcl); this file
-// reproduces its connections. CoreDSP.md section 1 has the block diagram and
+// reproduces its connections. AN5165/DemoHardware.md section 1 has the block diagram and
 // section 4 lists the buffers.
 //
 // The FIR, the FFT and the buffers are vendor cores. In simulation the models

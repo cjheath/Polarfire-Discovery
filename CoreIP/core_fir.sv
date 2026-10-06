@@ -1,7 +1,7 @@
 // core_fir.sv
 //
 // 127-tap symmetric FIR filter with 16-bit data and coefficients and a 48-bit
-// output, bit-exact with the AN5165 CoreFIR_PF block. CoreDSP.md section 6 is
+// output, bit-exact with the AN5165 CoreFIR_PF block. AN5165/DemoHardware.md section 6 is
 // the specification of this file.
 //
 // Interface

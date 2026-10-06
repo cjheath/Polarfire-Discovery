@@ -1,8 +1,8 @@
 // UART_IF.sv
 //
-// Host protocol engine. Implements the byte protocol in CoreDSP.md section 3
+// Host protocol engine. Implements the byte protocol in AN5165/DemoHardware.md section 3
 // ("The wire protocol") on top of two byte helpers, and moves the data between
-// the UART and the RAM buffers of CoreDSP.md section 4.
+// the UART and the RAM buffers of AN5165/DemoHardware.md section 4.
 //
 // One host session looks like this (states in brackets):
 //
@@ -61,7 +61,7 @@ module UART_IF (
 );
 
   // --------------------------------------------------------------------------
-  // Protocol constants. CoreDSP.md section 3.
+  // Protocol constants. AN5165/DemoHardware.md section 3.
   // --------------------------------------------------------------------------
   localparam logic [7:0] ConnectRequestByte  = "9";
   localparam logic [7:0] ConnectAckByte      = "F";

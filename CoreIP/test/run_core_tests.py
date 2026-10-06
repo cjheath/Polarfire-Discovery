@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build and run the CoreDSP tests with Verilator.
+"""Build and run the CoreIP tests with Verilator.
 
     python CoreIP/test/run_core_tests.py fft      # core_fft against corefft (CoreIP/model)
     python CoreIP/test/run_core_tests.py fir      # core_fir against the behavioural FIR model

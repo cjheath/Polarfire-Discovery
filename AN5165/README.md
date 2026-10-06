@@ -1,4 +1,4 @@
-# py_an5165
+# The AN5165 demo: driver and gateware
 
 An Ubuntu-native, from-scratch driver for Microchip's **AN5165** PolarFire SoC
 DSP FIR Filter Demo — talks the same UART protocol as the original
@@ -12,8 +12,17 @@ pyqtgraph) that mirrors the structure and workflow of the original demo GUI
 Connect/Start workflow, a status bar — without copying Microchip's exact
 icons or branding.
 
-**Shortcuts:** `make help` lists every test, simulation and board command in the
-`Makefile`.
+**Where things are**
+
+| Folder | What it holds |
+|---|---|
+| `driver/` | the Python driver: `cli.py`, `gui.py`, the `an5165` package, `probes/` and the tests |
+| `HDL/` | a clean-room SystemVerilog rewrite of the demo's gateware, with its tests |
+| `DemoHardware.md` | what the demo's hardware does and how to write a replacement for it |
+| `ReverseEngineering.txt` | how I worked it out (a local progress file; git ignores it) |
+
+**Shortcuts:** `make help` in this folder lists every test, simulation and board command.
+The commands below run in `driver/` unless they say otherwise.
 
 ## INSTALL
 
@@ -21,7 +30,7 @@ Requires Python 3 already installed (this was built and tested against
 Python 3.11.2; anything 3.9+ should work). If Python 3 itself isn't
 installed yet: `sudo apt-get install -y python3 python3-pip python3-venv`.
 
-From this directory (`py_an5165/`):
+From the repository's top folder:
 
 ```bash
 python3 -m venv .venv
@@ -46,7 +55,7 @@ tries to import a Qt binding as soon as pytest starts (before it even knows
 which tests you asked for), so a missing library there will crash the
 *entire* `pytest` run, not just the GUI tests. If you need to run the
 non-GUI tests before installing these libraries, disable the plugin
-explicitly: `pytest -p no:pytest-qt tests/test_protocol.py tests/test_dsp.py`.
+explicitly: `pytest -p no:pytest-qt AN5165/driver/tests/test_protocol.py AN5165/driver/tests/test_dsp.py`.
 
 Use `python3 -m pip install ...` rather than a bare `pip install ...`. On
 some systems `pip` on your `PATH` resolves to a *different* interpreter's
@@ -82,14 +91,15 @@ anything below — everything assumes the venv is active.
 ### Run the test suite
 
 ```bash
-pytest tests -v
+make -C AN5165 test          # or: pytest AN5165/driver/tests -v
 ```
 
-20 tests, all hardware-free (and display-free — none of them open a real
-window) — `tests/test_protocol.py` exercises the wire protocol against an
-in-process mock FPGA (`an5165/mock_fpga.py`), `tests/test_dsp.py` covers
+All of them are hardware-free (and display-free — none of them open a real
+window) — `driver/tests/test_protocol.py` exercises the wire protocol against an
+in-process mock FPGA (`an5165/mock_fpga.py`), `driver/tests/test_dsp.py` covers
 filter design, signal generation, quantization, and the integer-exact
-reference model, and `tests/test_gui_worker.py` covers the GUI's background
+reference model, `driver/tests/test_reference_model.py` checks that model against vectors
+captured from the board, and `driver/tests/test_gui_worker.py` covers the GUI's background
 worker (`an5165/gui/worker.py`) using `pytest-qt`'s `qtbot` fixture.
 
 If you're on a machine with no display at all (like this project's own dev
@@ -97,7 +107,7 @@ sandbox), run the whole suite under Qt's offscreen platform plugin so
 `test_gui_worker.py` doesn't need a real one:
 
 ```bash
-QT_QPA_PLATFORM=offscreen pytest tests -v
+QT_QPA_PLATFORM=offscreen pytest AN5165/driver/tests -v
 ```
 
 ### CLI options (`cli.py`)
@@ -156,7 +166,7 @@ both sides of the comparison run in this same process.
 ### Run against real hardware
 
 Once the Discovery Kit is flashed with the AN5165 bitstream and connected
-over USB (see `../` and the AN5165 application note for the board/programming
+over USB (see the AN5165 application note for the board/programming
 side of this), find its serial device — typically:
 
 ```bash
@@ -210,7 +220,7 @@ If you change it after generating a filter or signal, the existing data stays
 as it is and the axes are redrawn at the new clock; press **Generate** again to
 design for the new clock. The default is `dsp.DEFAULT_SAMPLING_HZ` (200 MHz),
 the same as the CLI's `--fs`. The board's real clock is not confirmed
-(see `CoreDSP.md` section 2).
+(see `DemoHardware.md` section 2).
 
 **Workflow**, same order as the original GUI:
 

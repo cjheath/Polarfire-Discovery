@@ -14,7 +14,7 @@ rotation) to see if anything suddenly looks clean that didn't with the
 phase-sensitive metric, then brute-forces all 256 rotations of the best
 candidates to find the exact alignment.
 
-Usage: python tests/diagnose_fft_rotation.py [ftdi-url]
+Usage: python probes/diagnose_fft_rotation.py [ftdi-url]
 Default port: ftdi://0x1514:0x2008/4
 """
 

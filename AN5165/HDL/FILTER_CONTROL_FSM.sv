@@ -1,6 +1,6 @@
 // FILTER_CONTROL_FSM.sv
 //
-// Sequencer for one filter-and-FFT run. See CoreDSP.md section 5
+// Sequencer for one filter-and-FFT run. See AN5165/DemoHardware.md section 5
 // ("The sequencer") for the signal-by-signal description this file follows.
 //
 // UART_IF raises start_i once it holds a coefficient set and 1024 samples.
@@ -17,7 +17,7 @@
 //
 // Every output is a register, and the timing at the ports that connect to
 // the FIR, the FFT and the RAM buffers is exactly what the board expects:
-// do not add or remove a clock of delay without re-checking CoreDSP.md.
+// do not add or remove a clock of delay without re-checking AN5165/DemoHardware.md.
 
 module FILTER_CONTROL_FSM (
   input  logic       clk_i,
@@ -49,7 +49,7 @@ module FILTER_CONTROL_FSM (
 );
 
   // --------------------------------------------------------------------------
-  // Run geometry. CoreDSP.md sections 3, 4 and 7.
+  // Run geometry. AN5165/DemoHardware.md sections 3, 4 and 7.
   // --------------------------------------------------------------------------
   localparam int unsigned NumCoefficients = 64;
   localparam int unsigned NumSamples      = 1024;
@@ -125,7 +125,7 @@ module FILTER_CONTROL_FSM (
       end
 
       // Read coefficient addresses 63 down to 0, one per clock. Address 63
-      // holds the centre tap (CoreDSP.md section 6).
+      // holds the centre tap (AN5165/DemoHardware.md section 6).
       StReadCoefficients: begin
         coefficient_address_d = coefficient_address_q - 1'b1;
         if (coefficient_address_q == '0) begin
@@ -164,7 +164,7 @@ module FILTER_CONTROL_FSM (
 
       // Wait for the FFT, then store 256 output words starting at address 0.
       // The write enable rises one clock after the FFT reports output, so
-      // the first FFT output word is not stored (CoreDSP.md section 7.4).
+      // the first FFT output word is not stored (AN5165/DemoHardware.md section 7.4).
       StCaptureSpectrum: begin
         fft_input_valid_d = 1'b0;
 

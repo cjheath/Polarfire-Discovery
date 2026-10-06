@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Write the constraints files in constraints/ from pins.csv.
 
-    python Discovery/tools/make_pdc.py            # write the files
-    python Discovery/tools/make_pdc.py --check    # fail if a file is out of date
+    python Board/tools/make_pdc.py            # write the files
+    python Board/tools/make_pdc.py --check    # fail if a file is out of date
 
 discovery_demo.pdc has the ball numbers of discovery_demo_top.
 discovery_headers.pdc has the pad ports of a top level that uses rpi_header_pads and
@@ -44,7 +44,7 @@ MIKROBUS_PORTS = [
 
 HEADER = """\
 # I/O constraints for {what} on the PolarFire SoC Discovery Kit
-# (MPFS095T, FCSG325). Written by Discovery/tools/make_pdc.py from Discovery/pins.csv.
+# (MPFS095T, FCSG325). Written by Board/tools/make_pdc.py from Board/pins.csv.
 # The -io_std option is not in AN5165's own constraints file, and this file has not
 # been through Libero.{extra}
 
@@ -134,7 +134,7 @@ def main() -> int:
         path = CONSTRAINTS / name
         if args.check:
             if not path.exists() or path.read_text() != text:
-                print(f"{path} is out of date; run Discovery/tools/make_pdc.py")
+                print(f"{path} is out of date; run Board/tools/make_pdc.py")
                 status = 1
             else:
                 print(f"{name} is up to date")

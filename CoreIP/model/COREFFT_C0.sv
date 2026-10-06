@@ -2,11 +2,11 @@
 //
 // Behavioural model of the CoreFFT core as configured in AN5165: a 256-point
 // forward FFT with 16-bit data and conditional block scaling. The arithmetic
-// is the algorithm of CoreDSP.md section 7.1, written from measurements of the
+// is the algorithm of AN5165/DemoHardware.md section 7.1, written from measurements of the
 // real core because its source is encrypted.
 //
 // Timing (a model of how the core behaves at its ports, chosen so that the
-// sequencer stores the data the board returns; CoreDSP.md section 5 phases 3
+// sequencer stores the data the board returns; AN5165/DemoHardware.md section 5 phases 3
 // and 4):
 //   - The model collects the first 256 samples that arrive with DATAI_VALID
 //     high, then ignores further input until its output phase is over.
@@ -39,7 +39,7 @@ module COREFFT_C0 #(
 
   localparam int unsigned NumPoints = 256;
   localparam int unsigned NumStages = 8;
-  localparam int unsigned Stage1Limit = 1 << 14;   // CoreDSP.md section 7.3
+  localparam int unsigned Stage1Limit = 1 << 14;   // AN5165/DemoHardware.md section 7.3
   localparam int unsigned StageLimit  = 1 << 13;
   localparam real         Pi          = 3.14159265358979323846;
 
@@ -69,7 +69,7 @@ module COREFFT_C0 #(
     return reversed;
   endfunction
 
-  // Decimation-in-time FFT in place (CoreDSP.md section 7.1).
+  // Decimation-in-time FFT in place (AN5165/DemoHardware.md section 7.1).
   task automatic transform;
     int       x_re [NumPoints];
     int       x_im [NumPoints];

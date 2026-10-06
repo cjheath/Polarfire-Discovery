@@ -2,7 +2,7 @@
 //
 // Reads one byte at a time from COREUART's parallel interface and presents it
 // with a valid/accept handshake. UART_IF uses it for every byte the host
-// sends (CoreDSP.md section 3, "The wire protocol").
+// sends (AN5165/DemoHardware.md section 3, "The wire protocol").
 //
 // COREUART interface contract:
 //   - uart_rx_ready_i goes high when a received byte is waiting on

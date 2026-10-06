@@ -1,12 +1,11 @@
-# Discovery: the PolarFire SoC Discovery Kit hardware
+# Board: the PolarFire SoC Discovery Kit
 
-This directory holds SystemVerilog interfaces and drivers for the hardware
-block on Microchip's PolarFire SoC Discovery Kit (MPFS-DISCO-KIT, FPGA
-MPFS095T-1FCSG325E). This page is the first step, a review: what the board
-has, which FPGA balls each block uses, and how that lines up with the four pins
-the AN5165 demo constrains. Every one of the 118 user I/O balls now has a net or is
-marked unconnected. The first SystemVerilog (LEDs, DIP switches, push buttons) is in
-section 10.
+What the Discovery Kit (MPFS-DISCO-KIT, FPGA MPFS095T-1FCSG325E) has, which FPGA ball each part
+uses, and how that lines up with the four pins the AN5165 demo constrains. Every one of the 118
+user I/O balls has a net or is marked unconnected. The ball numbers are in `pins.csv`; the
+constraint files and the board's own demo design are in `constraints/` and `rtl/`. The portable
+interfaces and drivers they use are in `../Lib/`, and what applies to the chip itself is in
+`../PolarFire/`.
 
 ## How to read this
 
@@ -15,7 +14,7 @@ Each fact carries a tag that says where it came from.
 - **[UG]** the Discovery Kit user guide, DS50003630E (July 2025), by table or section.
 - **[SCH]** the board schematic, file `PolarFire_SoC_Discovery_Kit_Rev1_SCH_REV0P1_072623_01.pdf`
   (dated 26 July 2023), by sheet number.
-- **[AN]** the AN5165 files in `../mpfs_an5165_v2024p1_df` (Libero scripts and
+- **[AN]** the AN5165 files in `../../mpfs_an5165_v2024p1_df` (Libero scripts and
   the pin file `io_constraints.pdc`).
 - **[std]** a name from the Raspberry Pi, mikroBUS or Raspberry Pi camera
   connector standard. The guide gives only ball numbers for those connectors, so
@@ -26,13 +25,15 @@ Each fact carries a tag that says where it came from.
   a ball to its net, only the picture does. The build checks every [draw] entry
   against the guide's tables, and they agree for all the balls both name.
 
-Both documents are in `../Documents`. The silkscreen in [UG] page 14 says
+- **[TRM]**, **[DS]**, **[FUG]** and **[CUG]** are the chip's manuals; `../PolarFire/README.md` lists them.
+
+Both documents are in `../../Documents`. The silkscreen in [UG] page 14 says
 "MPFS-DISCO-KIT REV 2", while the schematic file name says Rev1 (REV0P1), and the document number is DVP-100-000578-002 on the schematic but DVP-102-000578-002 on the silkscreen, so the schematic may not match the newest board revision. Nothing found so far
 contradicts the guide's tables, but it is a reason to check anything surprising
 against the real board.
 
 The per-ball data is in [`pins.csv`](pins.csv), built by the scripts in `tools/`
-(see the last section).
+(see section 7).
 
 ## 1. The board at a glance
 
@@ -102,7 +103,7 @@ USB port, not a docking station. Three power LEDs show 5P0V, VDD and 1P8V.
   AN5165, and the reference of its PLL (`PLL_IN_FREQ_0:50`) [AN]. The guide does
   not say what clock the fabric runs at. That depends on how a design configures
   its PLL, so the question of 200 MHz or 250 MHz for AN5165 is not answered here
-  (see `../CoreDSP.md` section 2).
+  (see `../AN5165/DemoHardware.md` section 2).
 - The 125 MHz LVDS oscillator (X1, 10 ppm) feeds the MSS reference clock input
   on bank 5, balls P5 and P4 [UG 3.10].
 - `DEVRST_n` (ball E8) is the chip's full-reset input, driven by a Microchip
@@ -358,28 +359,7 @@ Balls C20 and C21 (`GPIO4NB1/LPRB_B` and `GPIO4PB1/LPRB_A`, bank 1) go to pins 1
 and 2 of J12, a 2x2 header marked "NL" (not loaded). Pins 3 and 4 go to ground. The
 schematic asks for the pair to be routed differentially [draw, sheet 7].
 
-## 5. On-chip resources in the AN5165 design
-
-These are not on the board; they live in the FPGA and come from the Libero
-scripts [AN]:
-
-| Resource | Where seen | What it is |
-|---|---|---|
-| PF_CCC_C0 | `PF_CCC_C0.tcl` | PLL and clock conditioning: reference 50 MHz, outputs declared as 200 MHz (`CLK`) and 25 MHz (`SLOWCLK`) |
-| COREUART_C0 | `COREUART_C0.tcl` | UART, 115,200 baud from `BAUD_VAL` 107 and fraction 4 |
-| COREFIR_PF_C0 | `COREFIR_PF_C0.tcl` | 127-tap symmetric FIR, 16-bit, 48-bit output |
-| COREFFT_C0 | `COREFFT_C0.tcl` | 256-point FFT, 16-bit |
-| PF_TPSRAM x5 | `PF_*_BUF.tcl` | block RAMs for the coefficient, input, output and FFT buffers |
-| CORERESET_PF_C0 | `CORERESET_PF_C0.tcl` | reset sequencing (waits for PLL lock and device initialisation) |
-| PFSOC_INIT_MONITOR_C0 | `PFSOC_INIT_MONITOR_C0.tcl` | reports device initialisation; has settings for banks 0, 1, 7 and 8 |
-| CLKINT, INV | `top.tcl` | a clock buffer and an inverter |
-
-`../CoreDSP.md` and `../CoreDSP/` describe the UART, FIR and FFT in detail. The
-schematic's bank 2 symbol lists MMUART 1, 2 and 4, `SPI_1` and `I2C_0` as the
-alternate functions of its balls; the board wires only MMUART_1 and MMUART_4
-(FTDI UARTs B and C) and the Raspberry Pi header's SPI and ID balls (4.5, 4.11).
-
-## 6. Correlation with the AN5165 pin file
+## 5. Correlation with the AN5165 pin file
 
 AN5165 constrains four pins [AN]; every one agrees with the guide and schematic.
 
@@ -392,7 +372,7 @@ AN5165 constrains four pins [AN]; every one agrees with the guide and schematic.
 
 The other 114 user I/O balls are unused by AN5165.
 
-## 7. What is still unknown
+## 6. What is still unknown
 
 Every user I/O ball is now accounted for: 101 carry a net and 17 are marked
 unconnected [draw]. What remains:
@@ -422,276 +402,29 @@ unconnected [draw]. What remains:
 - **Level translators:** U6 (7-segment), U29 and U79 (camera), U3 (FTDI UART D) and
   U85 (microSD) are identified. I did not look for others.
 
-## 8. Proposed next steps
-
-Only a proposal; none of this is built. The rules below follow from how the
-board is wired and from what the MSS can do ([TRM] is the MSS technical reference
-manual, DS60001702Q, in `../Documents`).
-
-### Interfaces
-
-1. One SystemVerilog `interface` per block, with no ball numbers: `led_if`,
-   `dip_switch_if`, `push_button_if`, `seven_segment_if`, `rpi_header_if`,
-   `mikrobus_if`, `mipi_rx_if`, `microsd_if`, `phy_mdio_if`, `uart_if`.
-2. Ball numbers live in per-board constraint files (a PDC for this board, and later
-   one for your FCVG484 design), so interfaces and drivers move between boards.
-3. **Every bidirectional signal is three wires** (`_i`, `_o`, `_oe`), never a
-   `inout`. The top level turns them into a pad (`BIBUF`). This is what lets an MSS
-   peripheral and a fabric driver share a pin (see below), and the TRM says MSS I2C
-   reaches fabric I/O only through fabric `BIBUF` logic [TRM 3.12.8].
-4. Each driver has two layers: a core with a plain request/result port, and an
-   optional APB slave wrapper so the MSS software can reach it through FIC3 or
-   FIC0 [TRM table 6-1].
-
-### The Ethernet PHY's EEPROM
-
-`phy_mdio_if` carries `mdc_o`, `mdio_i`, `mdio_o` and `mdio_oe`. A driver
-`phy_eeprom` uses extended registers 21E and 22E (4.9) to read and write bytes,
-and has a safeguard:
-
-- `write_enable_i` is low at reset and every write is refused while it is low. You
-  can wire it to a DIP switch position so that a person must set it.
-- A protected window (parameters `PROTECT_BASE` and `PROTECT_BYTES`, default the
-  first 256 bytes, where the PHY looks for its `0xBDBD` header) refuses writes
-  even when `write_enable_i` is high, unless `protect_override_i` is also high.
-- A refused write sets `error_o` and an error code; it never returns as if it had
-  succeeded.
-- It reads the EEPROM before it ever writes, and the driver reports the size it can
-  reach (2 KB, 4.9).
-- It also holds `VSC_RESET#` low only on request, because a reset makes the PHY
-  re-read the EEPROM.
-
-### What the MSS changes
-
-- **The MSS can use the same PHY management bus.** The MSS Ethernet controller
-  (GEM) has its own MDIO and says it can route it "through the MSSIO or the FPGA
-  I/Os" [TRM 3.12.2]. Here the PHY's MDC and MDIO are fabric balls (D15 and D16), so
-  GEM would reach them through the fabric. Two masters on one bus need an owner
-  select, so there is an `mdio_owner_mux` module in the plan: GEM and the fabric
-  driver each present the same three-wire interface and the mux picks one. Your
-  `phy_eeprom` driver must not run while the MSS owns the bus.
-- **MDC speed.** GEM divides its APB clock to make MDC and must stay at or below
-  2.5 MHz [TRM]. The VSC8221 datasheet says its registers work up to 1 MHz, so the
-  GEM divider, or the fabric driver's divider, must give 1 MHz or less.
-- **Some pins belong to the MSS.** The seven Raspberry Pi header balls on bank 2
-  (SPI and ID: A4, B4, D6, D5, B2, D1, C2) and LED8 are MSS I/O. The schematic labels
-  them as `SPI_1` and `I2C_0` alternate functions, so MSS software, not the
-  fabric, is meant to drive them. The microSD card is also MSS (bank 4, the SD/eMMC
-  controller). The TRM shows an IOMUX that connects MSS peripherals to either the
-  MSS I/O pads or the fabric [TRM 3.12.9]. I have not read the IOMUX register
-  options, so I do not know whether the fabric can drive an MSS I/O pad directly.
-  Until that is checked, treat bank 2 and bank 4 balls as MSS-owned, and bank 0
-  and bank 1 balls as fabric-owned. Each interface should say which side owns it.
-- **Timing between cores.** The TRM says APB peripherals share one bus, so "multiple
-  processor cores and fabric interfaces arbitrate for access ... resulting in a
-  variable access latency", and it gives a second "AMP APB" bus for use when two
-  operating systems run on different cores [TRM 3.8]. It also says that fetching from
-  the L2 LIM (cache ways turned into plain memory) "provides deterministic behavior
-  equivalent to an L2 cache hit" [TRM 3.1.6.1.1]. I found no claim of constant-latency
-  message passing between cores in the manuals in `../Documents`. A fabric block
-  reached through FIC3 shares the main APB bus unless it is mapped to the AMP bus,
-  so a driver whose timing matters should say which it expects.
-- **Reaching fabric blocks from software.** FIC0 and FIC1 are 64-bit AXI4 ports and
-  FIC3 is a 32-bit APB port, all between the MSS and the fabric [TRM table 6-1]. The
-  fabric reaches MSS with 16 interrupt lines `MSS_INT_M2F[15:0]` and the MSS gets 64
-  interrupt lines `MSS_INT_F2M[63:0]` [TRM 3.12.16]. Each driver should offer an
-  interrupt output for these.
-
-### Message passing
-
-I found no hardware inter-core mailbox in the TRM text: a search for "mailbox" hits
-only the CAN controller's buffers, and the "message" hits are the debug trace
-infrastructure. From memory, unverified, Microchip's software passes messages
-between cores through shared memory and software interrupts. If you mean something
-else, tell me the name and I will look it up.
-
-### Order of work
-
-1. Done: `led_if`, `dip_switch_if`, `push_button_if` and their drivers, with a
-   testbench and a PDC for this board (section 10).
-2. Done: `mdio_if`, `phy_eeprom` with its safeguard, `mdio_owner_mux`, an APB wrapper,
-   and a simulation model of the PHY's management interface with the EEPROM behind it
-   (section 11).
-3. Done: `spi_if`, `i2c_if`, `uart_if`, `mikrobus_if` and `rpi_header_if` with their
-   adapters (section 12).
-4. Next: the camera control signals, the 7-segment display (needs its protocol), and
-   wrapping the `CoreDSP/` UART in `uart_if`. The rest, in the order of your needs. The AD9866 board idea is in
-   `../PolarBerry.md`.
-
-## 9. Files and regeneration
+## 7. Files and regeneration
 
 | File | What it is |
 |---|---|
 | `pins.csv` | One row per user I/O ball: bank, schematic function, block, connector, signal, source (`guide`, `schematic`, `drawing` or `standard`), AN5165 port |
-| `tools/extract_pdf_text.py` | PDF to text (needs `pypdf`, and `cryptography` for the guide) |
+| `schematic_nets.csv` | the nets read by eye from the schematic drawing (ball, block, connector pin, net) |
+| `rtl/` | the board package (`discovery_board_pkg.sv`, which pins the fabric owns) and the demo design (`discovery_demo_top.sv`) |
+| `constraints/discovery_demo.pdc`, `discovery_headers.pdc` | ball numbers of the demo top and of the header pads, written by `tools/make_pdc.py` from `pins.csv` |
+| `test/` | the demo's testbench and `run_board_tests.py` (`make all`) |
 | `tools/schematic_balls.py` | the ball-to-function table from the schematic text |
 | `tools/guide_pins.py` | the guide's Appendix B pin tables |
-| `rtl/` | the interfaces, drivers, adapters and demo top (sections 10 to 12) |
-| `test/` | the testbench and `run_discovery_tests.py` (`make disc-all`) |
-| `constraints/discovery_demo.pdc`, `discovery_headers.pdc` | ball numbers of the demo top and of the header pads, written by `tools/make_pdc.py` from `pins.csv` |
-| `FabricResources.md` | the PLLs and RAMs of the MPFS095T, with how the AN5165 demo uses them |
-| `schematic_nets.csv` | the nets read by eye from the schematic drawing (ball, block, connector pin, net) |
 | `tools/build_pin_map.py` | merges them all with the AN5165 pin file into `pins.csv` and fails if the drawing and the guide disagree |
+| `tools/make_pdc.py` | writes the constraint files from `pins.csv` and checks the ownership mask against it |
+| `../tools/extract_pdf_text.py` | PDF to text (needs `pypdf`, and `cryptography` for the guide) |
 
-To rebuild, from the repository root:
+To rebuild `pins.csv`, from the repository root:
 
 ```
-.venv/bin/python Discovery/tools/extract_pdf_text.py /tmp/discovery ../Documents/PolarFire_SoC_FPGA_Discovery_Kit_User_Guide.pdf ../Documents/PolarFire_SoC_Discovery_Kit_Rev1_SCH_REV0P1_072623_01.pdf
-.venv/bin/python Discovery/tools/schematic_balls.py /tmp/discovery/PolarFire_SoC_Discovery_Kit_Rev1_SCH_REV0P1_072623_01.txt /tmp/discovery/balls.csv
-.venv/bin/python Discovery/tools/guide_pins.py /tmp/discovery/PolarFire_SoC_FPGA_Discovery_Kit_User_Guide.txt /tmp/discovery/guide.csv
-.venv/bin/python Discovery/tools/build_pin_map.py /tmp/discovery/balls.csv /tmp/discovery/guide.csv ../mpfs_an5165_v2024p1_df/TCL_Scripts/src/src_constraints/io_constraints.pdc Discovery/schematic_nets.csv Discovery/pins.csv
+.venv/bin/python tools/extract_pdf_text.py /tmp/discovery ../Documents/PolarFire_SoC_FPGA_Discovery_Kit_User_Guide.pdf ../Documents/PolarFire_SoC_Discovery_Kit_Rev1_SCH_REV0P1_072623_01.pdf
+.venv/bin/python Board/tools/schematic_balls.py /tmp/discovery/PolarFire_SoC_Discovery_Kit_Rev1_SCH_REV0P1_072623_01.txt /tmp/discovery/balls.csv
+.venv/bin/python Board/tools/guide_pins.py /tmp/discovery/PolarFire_SoC_FPGA_Discovery_Kit_User_Guide.txt /tmp/discovery/guide.csv
+.venv/bin/python Board/tools/build_pin_map.py /tmp/discovery/balls.csv /tmp/discovery/guide.csv ../mpfs_an5165_v2024p1_df/TCL_Scripts/src/src_constraints/io_constraints.pdc Board/schematic_nets.csv Board/pins.csv
 ```
 
 The build checks that every ball the guide names exists in the schematic's table
-(all 83 do), and that no ball is claimed twice (none is).
-
-## 10. The SystemVerilog so far
-
-All of it is in `rtl/`. An interface names the signals and has no ball numbers; a
-driver module turns pads into an interface or an interface into pads. The board's
-polarity is a parameter of the driver, so the interface always says what is
-happening ("lit", "on", "pressed").
-
-| Interface | Signals | Driver | What it does |
-|---|---|---|---|
-| `led_if` | `lit[Count]` | `led_driver` | registers `lit` onto the pads, unlit in reset; `ActiveHigh` sets the polarity |
-| `dip_switch_if` | `on[Count]` | `dip_switch_reader` | two flip-flops from pad to `on`; `ActiveLow` sets the polarity |
-| `push_button_if` | `pressed[Count]`, `press[Count]` | `push_button_debouncer` | two flip-flops, then a per-button debounce of `DebounceClocks`; `press` is a one-clock pulse |
-
-`discovery_demo_top` ties them together on the real pins: LED1 to LED7 follow DIP
-switches 1 to 7, push button 2 lights all seven, push button 1 is the reset. The
-timing is exact and the testbench checks it: a DIP switch shows two clocks after its
-pad changes; a button shows `DebounceClocks + 2` clocks after, and a change shorter
-than `DebounceClocks` clocks is ignored.
-
-Notes:
-
-- On this board the DIP switches, push buttons and LED1 to LED7 are all bank 0
-  balls, so the fabric owns them. LED8 is an MSS I/O ball, so `led_if` has only seven
-  bits in the demo and the MSS drives LED8. The DIP switch 8 is read but the demo
-  does not use it.
-- The PDC uses the `-io_std` option, which is not in AN5165's own PDC. I have not run
-  this file through Libero.
-- `make disc-selftest` applies three deliberate faults, one per driver, and checks
-  that each makes the test fail.
-- No clock in the demo is checked against the real board; it uses the 50 MHz
-  oscillator on R18 directly.
-
-## 11. The PHY EEPROM and the MDIO bus
-
-How you use it, from the register side down:
-
-| Module | What it does |
-|---|---|
-| `phy_eeprom` | reads and writes one EEPROM byte at a time, through registers 21E and 22E of the PHY (4.9) |
-| `mdio_master` | one clause 22 register read or write at a time; `HalfPeriodClocks` sets mdc (25 gives 1 MHz at 50 MHz) |
-| `mdio_owner_mux` | joins the fabric driver and the MSS Ethernet controller to the one MDIO bus |
-| `phy_eeprom_apb` | APB registers so the MSS software can use `phy_eeprom` through FIC3 |
-
-The interfaces are `phy_eeprom_if` (a byte operation), `mdio_reg_if` (a register
-access), `mdio_if` (mdc, mdio_i, mdio_o, mdio_oe) and `apb_if`.
-
-The write safeguard is two hardware inputs of `phy_eeprom`:
-
-- `write_enable_i` must be high for any write. A write with it low returns
-  `EepromWriteLocked` and sends nothing to the PHY.
-- `protect_override_i` must also be high for a write inside the protected window
-  (`ProtectBase` and `ProtectBytes`, the first 256 bytes by default). Otherwise the write
-  returns `EepromWriteProtected` and sends nothing.
-- Both inputs are checked again just before the access starts, after the data byte has
-  been written to register 22E. A write that has lost its enable by then returns an error
-  and the EEPROM is not touched.
-- No APB register unlocks a write; wire `write_enable_i` to a DIP switch position, for
-  example.
-
-The error codes are in `phy_eeprom_pkg`: `EepromAddressRange`, `EepromWriteLocked`,
-`EepromWriteProtected`, `EepromBusDenied`, `EepromNoPhy` and `EepromPhyTimeout`.
-
-Things to know:
-
-- The PHY reads its own configuration from this EEPROM at reset (4.9), so a write can
-  change how the PHY starts. Read the whole EEPROM and keep a copy before you write.
-- The operation puts the PHY's register page 1 in view and puts page 0 back before it
-  lets go of the bus, including after an error. A reset of the FPGA in the middle of an
-  operation leaves the PHY on page 1, which hides the standard registers from the MSS
-  Ethernet controller until someone writes 0 to register 31.
-- `phy_eeprom` waits `WriteRecoveryClocks` after each write (10 ms at 50 MHz by
-  default, the VSC8221 datasheet's figure) before it reports done.
-- `mdio_owner_mux` gives the bus to the fabric only when `select_fabric_i` is high at
-  the moment the driver asks, and keeps it until the driver lets go. The software that
-  sets `select_fabric_i` must have the MSS Ethernet controller idle first; the mux cannot
-  tell. With `phy_eeprom_apb` that is the BUS register's SELECT_FABRIC bit, which is 0
-  after reset, so the MSS owns the bus.
-- The datasheet allows the PHY's I/O supply (`VDDIOMICRO`) at 3.3 V or 2.5 V, plus or
-  minus 5%. I have not checked which rail of the board feeds that pin.
-
-The testbenches run the real chain against `test/model_vsc8221_smi.sv`, a bit-level
-model of the PHY's management interface that I wrote from the datasheet: it counts a
-fault for an access started before ready, an access started before the write recovery
-has ended, a changed bits 15:14 of register 21E, and an unexpected page value. The
-model is not the VSC8221; it knows only what `phy_eeprom` uses.
-
-## 12. The Raspberry Pi header and mikroBUS
-
-The generic buses are `spi_if`, `i2c_if` and `uart_if`. Each has a role modport for the
-module that uses the bus (`controller` or `host`) and a `bus` modport for the adapter.
-The I2C lines are three wires each and open drain.
-
-mikroBUS (the MIKROE socket specification: AN, RST, CS, SCK, MISO, MOSI | PWM, INT, RX,
-TX, SCL, SDA, plus 3.3 V, 5 V and ground):
-
-- `mikrobus_if` names the socket's pins from the host's side. RX is the host's receive
-  pin and TX its transmit pin. AN is an analog input on a microcontroller; here it is a
-  digital input.
-- `mikrobus_spi`, `mikrobus_i2c` and `mikrobus_uart` connect the generic buses to it.
-  `mikrobus_pads` connects it to the pad signals.
-
-Raspberry Pi 40-pin header (standard BCM GPIO numbers; the alternate functions are from
-my knowledge and a web search, not from the Pi's documentation):
-
-- `rpi_header_pkg` names GPIO0 and GPIO1 (identification I2C), GPIO2 and GPIO3 (I2C 1),
-  GPIO7 to GPIO11 (SPI 0), GPIO14 and GPIO15 (UART0) and GPIO16 to GPIO21 (SPI 1, three
-  chip selects). GPIO4 (general purpose clock), PWM and PCM are plain pins.
-- `rpi_header_if` has the 28 pins by BCM number, each three-wire.
-- `rpi_header_spi` (Port 0 or 1), `rpi_header_i2c` (Bus 0 or 1) and `rpi_header_uart`
-  map a generic bus onto its pins. Each drives only its own bits, so you combine
-  several with OR.
-- `rpi_header_pads` joins the interface to the pads, one pad bit for each pin the board
-  gives the fabric, in BCM order.
-
-The Discovery Kit gives the fabric only 21 of the 28 pins (`RpiFabricOwned` in
-`discovery_board_pkg`). Each adapter checks its pins against the `Owned` mask at
-elaboration and stops with an error if the board does not give them to the fabric, so
-on this board:
-
-- you can use I2C 1 (GPIO2, GPIO3), UART0 (GPIO14, GPIO15) and SPI 1 (GPIO16 to GPIO21);
-- you cannot use SPI 0 or the identification I2C bus, because the MSS owns those pins
-  (4.5). The MSS drives them as its `SPI_1` and `I2C_0` (README section 8).
-
-`make disc-owned` checks that. The pad ports' ball numbers are in
-`constraints/discovery_headers.pdc` (bank 1 at 3.3 V, which is the jumper J45 default).
-
-## 13. eNVM, sNVM and what the MSS boots from
-
-- **eNVM** is a 128 KB non-volatile memory inside the MSS. It is the MSS's optional boot ROM:
-  it holds a bare-metal application or a first-stage boot loader. You program it through
-  JTAG along with the device. The MSS can read it and cannot write it [TRM 3.12.4].
-- **sNVM** is 56 KB of secure non-volatile memory on the fabric side. You use it to start
-  RAMs with data, and the fabric reaches it through system service calls [Fabric User Guide section 2, see `FabricResources.md`].
-  In the secure boot mode the system controller copies your boot code out of the sNVM
-  into the E51 core's memory [TRM 7].
-- **Boot modes** [TRM 7.1]: mode 0 holds all cores in a loop until a debugger connects;
-  mode 1 runs non-secured code from the eNVM at power-up; mode 2 is your own secure boot;
-  mode 3 is Microchip's factory secure boot of the eNVM.
-- **Neither is a SPI flash.** The board has no SPI flash (section 1). Its microSD socket is
-  the MSS's SD controller, which can hold an operating system image, but I have not found
-  what the kit's pre-programmed demo boots from. From memory, unverified: Microchip's
-  boot software runs from the eNVM and loads bigger programs from an SD card, eMMC or QSPI
-  flash.
-- **The AN5165 job** programs the fabric and the sNVM (with no clients configured) and leaves
-  the eNVM alone (section 4.11).
-- Libero can take the design-initialization data from the sNVM, the μPROM or a SPI flash
-  (a comment in the AN5165 script `5_program_design.tcl`).
-
-The PLLs and RAMs of the fabric, with the demo's use of them, are in
-[`FabricResources.md`](FabricResources.md).
+(all 83 do), and that no ball is claimed twice (none is). `make -C Board` lists the test targets.

@@ -1,11 +1,11 @@
 // fir_lockstep.sv  (test)
 //
-// Drives core_fir and the behavioural CoreFIR model (HDL/model/COREFIR_PF_C0.sv,
+// Drives core_fir and the behavioural CoreFIR model (CoreIP/model/COREFIR_PF_C0.sv,
 // renamed MODEL_COREFIR_PF_C0 by run_core_tests.py) with the same random
 // coefficients and samples, and compares their outputs on every clock.
 //
 // The core's pipeline is 8 stages deep, so for PipelineSettle valid samples
-// after a coefficient set takes effect the two may differ (CoreDSP.md section
+// after a coefficient set takes effect the two may differ (AN5165/DemoHardware.md section
 // 6: the AN5165 design never reads those). The comparison skips that window.
 // Random stalls in the sample stream test that the pipeline holds its state.
 //

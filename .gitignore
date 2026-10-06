@@ -29,7 +29,7 @@ build/
 Notes.txt
 
 # Verilator output if you run it by hand (the test drivers keep theirs in
-# HDL/test/build and CoreDSP/test/build, ignored by their own .gitignore)
+# the test/build folder of each directory, ignored by its own .gitignore)
 obj_dir/
 *.vcd
 *.vcd.gz

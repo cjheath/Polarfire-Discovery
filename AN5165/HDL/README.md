@@ -1,9 +1,9 @@
 # HDL: a clean SystemVerilog rewrite of the AN5165 control logic
 
 This directory replaces the three Verilog files that ship with Microchip's
-AN5165 app note (`VerilogCode/UART_IF.v`, `FILTER_CONTROL_FSM.v` and
-`Debounce.v`) with readable SystemVerilog that behaves the same on the board.
-`../CoreDSP.md` describes the hardware; the comments in each file point to the
+AN5165 app note (`UART_IF.v`, `FILTER_CONTROL_FSM.v` and `Debounce.v`, in
+`TCL_Scripts/src/src_hdl` of the AN5165 design files) with readable SystemVerilog that behaves the
+same on the board. `../DemoHardware.md` describes the hardware; the comments in each file point to the
 section they implement.
 
 You can simulate it today. You cannot build it for the board without Libero
@@ -20,9 +20,9 @@ You can simulate it today. You cannot build it for the board without Libero
 | `Debounce.sv` | Push-button debouncer that drives the fabric reset | `Debounce.v` |
 | `PFSOC_DSP_FLOW_TOP.sv` | Connects the above to the buffers, FIR and FFT | the SmartDesign of the same name |
 | `top.sv` | Self-checking testbench (module `testbench`) | `src_stimulus/top.v` |
-| `model/` | Behavioural models of the closed vendor cores: FIR, FFT, UART, RAM | nothing (simulation only) |
-| `../CoreDSP/` | Synthesizable versions of those cores, a demo top, and their tests | the vendor cores |
-| `test/` | Simulation driver, lockstep comparison, original-RTL wrapper | nothing (simulation only) |
+| `model/` | Behavioural models of the five RAM buffers | nothing (simulation only) |
+| `clones/` | The five RAM buffers and a whole-design top (`dsp_demo_top.sv`) built on the cores of `../../CoreIP/` | the vendor cores and buffers |
+| `test/` | Simulation drivers, lockstep comparison, original-RTL wrapper, pytest file | nothing (simulation only) |
 
 The files keep the originals' names with the `.sv` extension, as all SystemVerilog
 in this repository does. Microchip's originals are plain Verilog (`.v`).
@@ -52,7 +52,7 @@ so on) because the real cores replace the models.
 
 ## How it behaves
 
-The rewrite matches the original on the wire (CoreDSP.md section 3) and, for
+The rewrite matches the original on the wire (DemoHardware.md section 3) and, for
 the sequencer and debouncer, clock for clock at the ports. It is not a line
 for line port, and it differs in these ways, all on purpose:
 
@@ -73,7 +73,7 @@ for line port, and it differs in these ways, all on purpose:
 
 ## Problems in the original RTL
 
-These are in `VerilogCode/` as shipped. I did not change that directory.
+These are in Microchip's files as shipped. The tests copy them and change the copy.
 
 1. `UART_IF.v` builds its read-data multiplexer in `always@(R_ADDR)`. The block
    selects between three RAM outputs but is only sensitive to the address. A
@@ -92,24 +92,29 @@ These are in `VerilogCode/` as shipped. I did not change that directory.
 ## Running the tests
 
 You need [Verilator](https://verilator.org) 5 and the Python environment from
-the top-level README. From the repository root:
+the top-level README. From the `AN5165` folder (`make` there lists every target):
 
 ```bash
 python HDL/test/run_simulation.py                  # the rewrite, seven runs
 python HDL/test/run_simulation.py --original       # the original RTL, same runs
 python HDL/test/run_simulation.py --lockstep       # sequencer and debouncer, clock by clock
 python HDL/test/run_simulation.py --serial-speed full --runs 1   # real baud rate, ~90 s
-python HDL/test/run_simulation.py --clone-cores    # on the synthesizable cores of ../CoreDSP/
-pytest -m hdl                                      # all of the above as tests
+python HDL/test/run_simulation.py --clone-cores    # on the synthesizable cores of ../CoreIP/
+python HDL/test/run_clone_tests.py all             # the whole design on those cores
+pytest HDL/test/test_hdl.py                        # all of the above as tests
 ```
 
+The `--original` and `--lockstep` runs read Microchip's RTL from the AN5165 design files, expected
+in `../../mpfs_an5165_v2024p1_df` beside this repository. Set `AN5165_PACKAGE` to the folder that
+holds `TCL_Scripts` if it is somewhere else; the tests that need it skip with a message when it is missing.
+
 `run_simulation.py` writes a stimulus file, works out the expected results with
-the Python emulation (`an5165.dsp.reference_fir_fft`), builds `top.sv` with
+the Python emulation (`driver/an5165/dsp.py`, `reference_fir_fft`), builds `top.sv` with
 Verilator and runs it. The testbench plays the host: it sends the bytes
 bit-serially through the UART model, runs the protocol, and compares every
 result word with the expected one. It checks the FIR output from sample 47 on
 and the whole FFT output, which is what the board guarantees
-(CoreDSP.md sections 6 and 7).
+(DemoHardware.md sections 6 and 7).
 
 What each check shows:
 
@@ -119,7 +124,7 @@ What each check shows:
   samples. I ran it with the UART responding in one to four clocks, with and
   without a transmit holding register; `pytest -m hdl` covers one and three.
 - **The original RTL passes on the same models.** The models were written from
-  the spec in `CoreDSP.md` and the emulation was fitted to the board, so this
+  the spec in `DemoHardware.md` and the emulation was fitted to the board, so this
   checks that the models reproduce the board's behaviour: the FFT window, the
   one-bin rotation and the 47-sample FIR latency come out of the original
   RTL's own timing.
@@ -133,18 +138,18 @@ default `-std=gnu++17`; `run_simulation.py` retries with C++20 automatically.
 
 ## The models
 
-`model/` holds behavioural stand-ins for what Libero generates: `COREFIR_PF_C0`,
-`COREFFT_C0`, `COREUART_C0` and the five RAM buffers, with Libero's module and
-port names. They follow CoreDSP.md sections 4, 6 and 7. The FFT model is a
+`../../CoreIP/model/` holds behavioural stand-ins for the cores Libero generates (`COREFIR_PF_C0`,
+`COREFFT_C0` and `COREUART_C0`), and `model/` holds the five RAM buffers, all with Libero's module
+and port names. They follow DemoHardware.md sections 4, 6 and 7. The FFT model is a
 second implementation, in a different language, of the algorithm in
-`an5165/corefft.py`.
+`../../CoreIP/model/corefft.py`.
 
 The models' timing at their ports is chosen to reproduce the measured board
 results with the original RTL, not measured at clock level:
 
 - The FIR output is `sum h[t] * x[count - 46 - t]`, which gives the 47-sample
   latency at the sequencer's timing. The first 47 outputs of a run are not
-  modelled as the real core does (CoreDSP.md section 6).
+  modelled as the real core does (DemoHardware.md section 6).
 - The FFT raises `OUTP_READY` 1200 clocks after its 256th input and streams
   the bins from bin 0, wrapping, for 600 clocks.
 - The UART takes `RxClearClocks` and `TxAcceptClocks` clocks (default 3) to

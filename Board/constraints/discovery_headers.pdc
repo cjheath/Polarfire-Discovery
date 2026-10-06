@@ -1,5 +1,5 @@
 # I/O constraints for the Raspberry Pi header and mikroBUS pads on the PolarFire SoC Discovery Kit
-# (MPFS095T, FCSG325). Written by Discovery/tools/make_pdc.py from Discovery/pins.csv.
+# (MPFS095T, FCSG325). Written by Board/tools/make_pdc.py from Board/pins.csv.
 # The -io_std option is not in AN5165's own constraints file, and this file has not
 # been through Libero.
 # Bank 1 must be at 3.3 V (jumper J45, the default).

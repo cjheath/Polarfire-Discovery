@@ -2,7 +2,7 @@
 //
 // 256-point forward FFT with 16-bit data and conditional block scaling,
 // bit-exact with the AN5165 CoreFFT block. The arithmetic is the algorithm of
-// CoreDSP.md section 7.1; that section is the specification of this file.
+// AN5165/DemoHardware.md section 7.1; that section is the specification of this file.
 //
 // How it works
 //   - It takes the first 256 samples that arrive with sample_valid_i high and
@@ -25,7 +25,7 @@
 //   A run takes 1066 clocks to reach output_ready_o. The AN5165 sequencer relies
 //   on output starting no sooner than 641 clocks after the last input: it
 //   streams 640 more FIR words first and must already be waiting when
-//   output_ready_o rises (CoreDSP.md section 5; HDL/FILTER_CONTROL_FSM.sv).
+//   output_ready_o rises (AN5165/DemoHardware.md section 5; AN5165/HDL/FILTER_CONTROL_FSM.sv).
 //   Bin X[0] is on the outputs in the first clock output_ready_o is high.
 //
 // Butterfly pipeline (one stage per clock; "cycle n" is n clocks after issue)

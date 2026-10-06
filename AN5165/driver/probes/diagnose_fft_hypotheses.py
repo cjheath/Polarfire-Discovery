@@ -12,7 +12,7 @@ signal that already gave a real (negative) result for the plain-window
 hypothesis (diagnose_fft_window_real.py), so a genuine match here would be
 much more trustworthy than the earlier ones.
 
-Usage: python tests/diagnose_fft_hypotheses.py [ftdi-url]
+Usage: python probes/diagnose_fft_hypotheses.py [ftdi-url]
 Default port: ftdi://0x1514:0x2008/4
 """
 

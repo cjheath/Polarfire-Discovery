@@ -2,10 +2,10 @@
 //
 // Behavioural model of the CoreFIR_PF core as configured in AN5165: 127 taps,
 // symmetric, 16-bit signed data and coefficients, 48-bit output. The
-// arithmetic and timing are those of CoreDSP.md section 6, written from
+// arithmetic and timing are those of AN5165/DemoHardware.md section 6, written from
 // measurements of the real core because its source is encrypted.
 //
-// Coefficients: the sequencer sends 64 words, the centre tap first (CoreDSP.md
+// Coefficients: the sequencer sends 64 words, the centre tap first (AN5165/DemoHardware.md
 // section 5 phase 1). The word received i-th (counting from 0) is c[63 - i],
 // and the 127 taps are h[t] = c[t] for t <= 63, mirrored about t = 63.
 //
@@ -16,11 +16,11 @@
 //     FIRO = sum over t of h[t] * x[count - 46 - t]
 //
 // where x[count - 1] is the newest accepted sample. With the sequencer's
-// timing (CoreDSP.md section 5 phase 2) output word n then equals
-// sum h[t] * x[n - 47 - t], the formula of CoreDSP.md section 6.
+// timing (AN5165/DemoHardware.md section 5 phase 2) output word n then equals
+// sum h[t] * x[n - 47 - t], the formula of AN5165/DemoHardware.md section 6.
 //
 // Not modelled: the real core's start-up behaviour for the first 47 output
-// words of a run (CoreDSP.md section 6, "The first 47 outputs").
+// words of a run (AN5165/DemoHardware.md section 6, "The first 47 outputs").
 
 module COREFIR_PF_C0 (
   input  logic               CLK,

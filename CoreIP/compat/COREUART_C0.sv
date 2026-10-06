@@ -1,8 +1,8 @@
 // COREUART_C0.sv  (compatibility wrapper)
 //
 // The core_uart clone under the module and port names Libero generates for
-// COREUART, so HDL/ can use it in place of HDL/model/COREUART_C0.sv. Ports are
-// those of CoreDSP.md section 3 and top.tcl: DATA_IN is the byte to transmit,
+// COREUART, so AN5165/HDL/ can use it in place of CoreIP/model/COREUART_C0.sv. Ports are
+// those of AN5165/DemoHardware.md section 3 and top.tcl: DATA_IN is the byte to transmit,
 // DATA_OUT the received byte, OEN and WEN are active-low strobes, CSN is the
 // chip select. BIT8, ODD_N_EVEN and PARITY_EN are accepted but the core is
 // always 8 data bits without parity.

@@ -7,7 +7,7 @@ returned (magnitude AND phase, not just magnitude -- a plain right-shift
 scaling should leave phase completely unchanged, so phase mismatches are
 just as disqualifying as magnitude mismatches).
 
-Usage: python tests/diagnose_fft_window.py [ftdi-url]
+Usage: python probes/diagnose_fft_window.py [ftdi-url]
 Default port: ftdi://0x1514:0x2008/4
 """
 
