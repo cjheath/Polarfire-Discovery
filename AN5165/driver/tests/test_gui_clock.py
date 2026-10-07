@@ -1,4 +1,4 @@
-"""The GUI has one sampling-clock setting, and its frequency plots follow it."""
+"""The GUI has one sampling-clock setting, which its frequency plots follow."""
 
 import numpy as np
 import pytest
@@ -13,7 +13,7 @@ from an5165.protocol import N_FFT, N_FIR_OUT
 
 
 def plotted_x(plot):
-    """The x values of the first curve drawn on a pyqtgraph PlotWidget."""
+    """Return the x values of the first curve drawn on a pyqtgraph PlotWidget."""
     x, _ = plot.listDataItems()[0].getData()
     return np.asarray(x)
 

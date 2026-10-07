@@ -1,6 +1,6 @@
 // mdio_reg_if.sv
 //
-// One clause 22 register read or write on an MDIO bus. The requester pulses start
+// This interface carries one clause 22 register read or write on an MDIO bus. The requester pulses start
 // for one clock while the completer is not busy. The completer pulses done for one
 // clock when the access ends, with rdata valid for a read and no_response high when
 // the PHY did not answer.

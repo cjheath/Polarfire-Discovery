@@ -1,13 +1,13 @@
 // COREFFT_C0.sv  (simulation model)
 //
-// Behavioural model of the CoreFFT core as configured in AN5165: a 256-point
-// forward FFT with 16-bit data and conditional block scaling. The arithmetic
-// is the algorithm of AN5165/DemoHardware.md section 7.1, written from measurements of the
-// real core because its source is encrypted.
+// This is a behavioural model of the CoreFFT core as configured in AN5165: a
+// 256-point forward FFT with 16-bit data and conditional block scaling. Its
+// arithmetic is the algorithm of AN5165/DemoHardware.md section 7.1, which was
+// written from measurements of the real core because its source is encrypted.
 //
-// Timing (a model of how the core behaves at its ports, chosen so that the
-// sequencer stores the data the board returns; AN5165/DemoHardware.md section 5 phases 3
-// and 4):
+// The timing models how the core behaves at its ports, chosen so that the
+// sequencer stores the data the board returns (AN5165/DemoHardware.md
+// section 5 phases 3 and 4):
 //   - The model collects the first 256 samples that arrive with DATAI_VALID
 //     high, then ignores further input until its output phase is over.
 //   - After ComputeClocks it raises OUTP_READY and streams the spectrum bins

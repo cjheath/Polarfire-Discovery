@@ -4,8 +4,8 @@
     .venv/bin/python Board/tools/guide_pins.py GUIDE.txt OUT.csv
 
 GUIDE.txt is the output of extract_pdf_text.py for the user guide (DS50003630).
-Each row is one connection: block, connector, connector pin, FPGA ball. Rails and
-grounds on a connector (3.3V, 5V, GND, VCCB) are kept with an empty ball.
+Each row is one connection, with its block, connector, connector pin and FPGA ball.
+A rail or ground on a connector (3.3V, 5V, GND, VCCB) keeps its row, with an empty ball.
 """
 
 import csv
@@ -17,7 +17,7 @@ RAIL = r"(?:3\.3V|5V|GND|VCCB)"
 
 
 def section(text, start, end):
-    """The text from the line containing start up to the line containing end."""
+    """Return the lines after the one containing start, up to the one containing end."""
     lines = text.split("\n")
     first = next(i for i, l in enumerate(lines) if start in l)
     last = next((i for i, l in enumerate(lines) if i > first and end in l), len(lines))

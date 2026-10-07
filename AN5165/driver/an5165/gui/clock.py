@@ -10,9 +10,9 @@ from .. import dsp
 class SamplingClock(QObject):
     """Holds the sampling clock in Hz and announces changes.
 
-    The main window owns the only control that sets it. The tabs read hz when
-    they design a filter or a signal, and redraw their frequency axes when
-    changed fires.
+    The main window owns the only control that sets the clock. The tabs read
+    hz when they design a filter or a signal, and they redraw their frequency
+    axes when changed fires.
     """
 
     changed = Signal(float)
@@ -28,7 +28,7 @@ class SamplingClock(QObject):
         return self._hz
 
     def set_hz(self, hz: float) -> None:
-        """Set the clock; emits changed if the value differs."""
+        """Set the clock, and emit changed if the value differs."""
         if hz <= 0:
             raise ValueError("sampling clock must be positive")
         if hz != self._hz:

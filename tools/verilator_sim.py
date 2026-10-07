@@ -7,14 +7,14 @@ import subprocess
 
 
 def build_simulation(build, top, files, defines, params) -> bool:
-    """Build with Verilator; returns True on success."""
+    """Build with Verilator and return True on success."""
     cmd = ["verilator", "--binary", "--timing", "--top-module", top, "-Wno-fatal", "-Wno-lint",
            "-Wno-style", "--Mdir", str(build / "obj"), "-o", "simulation", *defines, *params, *files]
     print("building", top, "...")
     built = subprocess.run(cmd, capture_output=True, text=True)
     if built.returncode != 0:
-        # Verilator's timing runtime needs C++20 coroutines. Some toolchains
-        # (Apple clang 15 with Verilator 5.048) only get them with -std=gnu++20.
+        # Verilator's timing runtime needs C++20 coroutines, and some toolchains
+        # (Apple clang 15 with Verilator 5.048) provide them only with -std=gnu++20.
         print("build failed; retrying with the C++20 standard")
         shutil.rmtree(build / "obj", ignore_errors=True)
         built = subprocess.run(

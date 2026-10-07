@@ -1,11 +1,11 @@
 // core_ram_sdp.sv
 //
-// Simple dual-port RAM: one write port and one read port on one clock. The
-// read is synchronous: when read_enable_i is high, the word at read_address_i
-// on a clock edge appears on read_data_o after that edge, and read_data_o
-// holds its value while read_enable_i is low. A read of the address being
-// written on the same edge returns the old word. Written to be inferred as
-// block RAM with an output enable.
+// This simple dual-port RAM has one write port and one read port on one
+// clock. The read is synchronous: when read_enable_i is high, the word at
+// read_address_i on a clock edge appears on read_data_o after that edge, and
+// read_data_o holds its value while read_enable_i is low. A read of the
+// address being written on the same edge returns the old word. Synthesis
+// infers it as block RAM with an output enable.
 
 module core_ram_sdp #(
   parameter int unsigned DataWidth    = 16,

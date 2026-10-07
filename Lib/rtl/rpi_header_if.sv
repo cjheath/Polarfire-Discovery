@@ -1,6 +1,6 @@
 // rpi_header_if.sv
 //
-// The 28 GPIO pins of a Raspberry Pi 40-pin header, indexed by BCM GPIO number, each
+// This interface carries the 28 GPIO pins of a Raspberry Pi 40-pin header, indexed by BCM GPIO number, each
 // split into input, output and output-enable. A board may connect only some of the
 // pins to the fabric: the modules that use this interface take an Owned mask of the
 // pins that exist, and an unowned pin reads as 0.

@@ -6,14 +6,15 @@ runs), computes the results the board gives for them with an5165.dsp, builds
 the testbench with Verilator and runs it. The testbench checks every result
 word against the emulation.
 
-    python HDL/test/run_simulation.py                  # new design
-    python HDL/test/run_simulation.py --original       # the original RTL
-    python HDL/test/run_simulation.py --serial-speed full
+    python AN5165/HDL/test/run_simulation.py                  # new design
+    python AN5165/HDL/test/run_simulation.py --original       # the original RTL
+    python AN5165/HDL/test/run_simulation.py --serial-speed full
 
---original builds the Microchip RTL from the AN5165 design files (ORIGINAL_RTL below, copied with its modules
-renamed, so the originals stay untouched) around the same models. That checks
-the models themselves as well as the rewrite: the original design must pass
-exactly as the board does.
+The --original option builds the Microchip RTL from the AN5165 design files
+around the same models. The script copies the files (ORIGINAL_RTL below) with
+their modules renamed, so the originals stay untouched. The run checks the
+models as well as the rewrite, because the original design must pass exactly
+as the board does.
 """
 
 from __future__ import annotations
@@ -37,8 +38,8 @@ from verilator_sim import build_simulation, run_simulation  # noqa: E402
 from an5165 import dsp  # noqa: E402
 from an5165.protocol import N_COEFFS, N_SAMPLES  # noqa: E402
 
-# Microchip's original RTL, from the AN5165 design files next to this repository.
-# Set AN5165_PACKAGE to the folder that holds TCL_Scripts if it is somewhere else.
+# Microchip's original RTL lives in the AN5165 design files next to this repository.
+# If those files are elsewhere, set AN5165_PACKAGE to the folder that holds TCL_Scripts.
 ORIGINAL_RTL = pathlib.Path(os.environ.get("AN5165_PACKAGE", ROOT.parent / "mpfs_an5165_v2024p1_df")) \
     / "TCL_Scripts" / "src" / "src_hdl"
 
@@ -52,7 +53,7 @@ MODEL_FILES = sorted([*(ROOT / "CoreIP" / "model").glob("*.sv"), *(HDL / "model"
 
 
 def make_runs(seed: int):
-    """Return a list of (coefficients, samples) int16 pairs."""
+    """Return the list of (coefficients, samples) int16 pairs."""
     rng = np.random.default_rng(seed)
     fs = 200e6
     runs = []
@@ -92,7 +93,7 @@ def write_stimulus_and_golden(runs, stimulus_path, golden_path):
 
 
 def prepare_original(build: pathlib.Path):
-    """Copy the original RTL, renamed, and write the wrapper that wires it up."""
+    """Copy the original RTL with renamed modules, and return the paths of the copies and the wrapper."""
     src = ORIGINAL_RTL
     if not src.is_dir():
         sys.exit(f"the original RTL is not in {src}; set AN5165_PACKAGE to the folder holding TCL_Scripts")
@@ -106,12 +107,12 @@ def prepare_original(build: pathlib.Path):
         for old, new in renames.items():
             text = re.sub(rf"\bmodule\s+{old}\b", f"module {new}", text)
         # Verilator rejects UART_IF.v's "output signed [15:0] WDATA" followed by
-        # "reg [15:0] WDATA"; drop the sign in the copy (the bus is only moved).
+        # "reg [15:0] WDATA", so the copy drops the sign (the bus only carries data).
         text = text.replace("output signed [15:0] WDATA;", "output [15:0] WDATA;")
         # UART_IF.v builds its read-data mux in "always@(R_ADDR)", which lists
         # the address but not the RAM data it selects. Synthesis ignores the
-        # incomplete list and builds the combinational mux the board runs; a
-        # simulator would hold stale data. Use the synthesised meaning.
+        # incomplete list and builds the combinational mux the board runs, but
+        # a simulator would hold stale data. The copy uses the synthesised meaning.
         text = text.replace("always@(R_ADDR)", "always @*")
         (out / ("ORIGINAL_" + name)).write_text(text)
     shutil.copy(HDL / "test" / "ORIGINAL_DSP_FLOW_TOP.sv", out / "ORIGINAL_DSP_FLOW_TOP.sv")

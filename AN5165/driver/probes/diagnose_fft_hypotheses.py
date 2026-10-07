@@ -1,19 +1,16 @@
 #!/usr/bin/env python3
-"""Diagnostic (not a pytest test -- needs real hardware): properly re-test
-every FFT-input hypothesis (contiguous window of fir_out, contiguous window
-of raw input samples, decimation, bit-reversed bin order, conjugate) against
-a single real hardware run using a NON-PERIODIC random test signal.
+"""Hardware diagnostic (not a pytest test, and it needs a real board).
 
-Earlier rule-outs for decimation/bit-reversal/raw-samples
-(diagnose_fft_window.py) used a sparse impulse-response signal, which turned
-out to have weak discriminating power -- multiple wrong hypotheses looked
-"OK" against it. This script redoes all of them against the same kind of
-signal that already gave a real (negative) result for the plain-window
-hypothesis (diagnose_fft_window_real.py), so a genuine match here would be
-much more trustworthy than the earlier ones.
+The script tests every FFT-input hypothesis against a single board run: a
+contiguous window of fir_out, a contiguous window of the raw input samples,
+decimation, bit-reversed bin order, and the complex conjugate. It uses a
+non-periodic random test signal, which discriminates between hypotheses far
+better than the sparse impulse-response signal in diagnose_fft_window.py, so
+a match here is trustworthy. diagnose_fft_window_real.py runs the plain
+window search with the same kind of signal.
 
 Usage: python probes/diagnose_fft_hypotheses.py [ftdi-url]
-Default port: ftdi://0x1514:0x2008/4
+The default port is ftdi://0x1514:0x2008/4.
 """
 
 from __future__ import annotations

@@ -38,7 +38,7 @@ def run_system(args) -> int:
 
 
 def run_demo(args) -> int:
-    """dsp_demo_top, built from the cores and the design, driven through its serial pins."""
+    """Build dsp_demo_top from the cores and the design, and drive it through its serial pins."""
     build = HDL / "test" / "build" / "demo"
     build.mkdir(parents=True, exist_ok=True)
     runs = hdl_driver.make_runs(args.seed)[:args.runs]

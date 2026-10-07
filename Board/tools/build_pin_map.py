@@ -4,11 +4,10 @@
     .venv/bin/python Board/tools/build_pin_map.py \\
         BALLS.csv GUIDE.csv AN5165.pdc NETS.csv OUT.csv
 
-BALLS.csv is from schematic_balls.py, GUIDE.csv from guide_pins.py and NETS.csv is
+BALLS.csv comes from schematic_balls.py, GUIDE.csv from guide_pins.py, and NETS.csv is
 Board/schematic_nets.csv, which was read by eye from the schematic drawing.
-The result has
-one row per FPGA user I/O ball, with what the documents say it connects to. Signal
-names come from three places, recorded in the "source" column:
+The result has one row per FPGA user I/O ball, with what the documents say the ball
+connects to. The signal names come from four places, which the "source" column records:
   guide      the connector pin to ball tables of the user guide (Appendix B)
   schematic  names printed on the schematic (LED and DIP switch positions, the
              microSD connector's pin names)
@@ -107,8 +106,8 @@ def main() -> int:
                      connector_pin=row["connector_pin"], signal=signal, source=source)
     for ball, port in an5165.items():
         out[ball]["an5165_port"] = port
-    # AN5165's clock and UART balls are on the schematic's bank 0 net list but not in the
-    # guide's tables.
+    # The schematic's bank 0 net list has AN5165's clock and UART balls, and the guide's
+    # tables do not.
     extras = {"R18": ("clock", "X3", "", "CLK_50MHZ", "schematic"),
               "W21": ("uart", "U16", "", "FTDI_UART_D_TXD_B0", "schematic"),
               "Y21": ("uart", "U16", "", "FTDI_UART_D_RXD_B0", "schematic")}

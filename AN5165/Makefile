@@ -1,20 +1,20 @@
-# AN5165/Makefile: the AN5165 demo. The Python driver is in driver/, the gateware rewrite in
-# HDL/. Run "make" here to list the targets. Set up the Python environment from the top
-# folder first (make venv).
+# AN5165/Makefile builds and tests the AN5165 demo, whose Python driver is in driver/ and
+# whose gateware rewrite is in HDL/. You can run "make" here to list the targets, after you
+# set up the Python environment from the top folder with "make venv".
 
 include ../tools/common.mk
 
-# The board's USB-to-UART bridge, reached through libusb and pyftdi because macOS has no
-# serial driver for it. 0x1514:0x2008 is the Microsemi "Embedded FlashPro5" on the Discovery
-# Kit; the final /4 selects its fourth interface, which carries the design's UART (interface
-# 3 is a separate factory test console). On Linux you can use /dev/ttyACM0 or /dev/ttyUSB0
-# instead. Override it like this:  make hw-run FTDI_URL=/dev/ttyACM0
+# FTDI_URL names the board's USB-to-UART bridge, which libusb and pyftdi reach because
+# macOS has no serial driver for it. The ID 0x1514:0x2008 is the Microsemi "Embedded
+# FlashPro5" on the Discovery Kit, and the final /4 selects its fourth interface, which
+# carries the design's UART (interface 3 is a separate factory test console). On Linux you
+# can use /dev/ttyACM0 or /dev/ttyUSB0 instead, like this:  make hw-run FTDI_URL=/dev/ttyACM0
 FTDI_URL ?= ftdi://0x1514:0x2008/4
 
-# Which filter the command-line run designs (lowpass, highpass, bandpass, bandstop).
+# FILTER names the filter that the command-line run designs: lowpass, highpass, bandpass or bandstop.
 FILTER ?= lowpass
 
-# How many of the 303 stored FFT vectors hw-replay sends: every STRIDE-th one.
+# STRIDE selects which of the 303 stored FFT vectors hw-replay sends: every STRIDE-th one.
 STRIDE ?= 1
 
 HDL_DRIVER   := $(PYTHON) HDL/test/run_simulation.py
@@ -53,7 +53,7 @@ help:
 
 check: test hdl-lint clone-lint
 
-# QT_QPA_PLATFORM=offscreen lets the GUI tests run without a display.
+# Setting QT_QPA_PLATFORM=offscreen lets the GUI tests run without a display.
 test:
 	QT_QPA_PLATFORM=offscreen $(PYTHON) -m pytest driver/tests -q -m "not hdl"
 
@@ -68,7 +68,7 @@ mock:
 hw-run:
 	cd driver && $(PYTHON) cli.py --port $(FTDI_URL) --filter $(FILTER)
 
-# Sends the stored FFT test vectors through the board and compares each with the model.
+# This target sends the stored FFT test vectors through the board and compares each with the model.
 hw-replay:
 	cd driver && $(PYTHON) probes/replay_corefft_golden.py $(FTDI_URL) $(STRIDE)
 
@@ -76,8 +76,8 @@ gui:
 	cd driver && $(PYTHON) gui.py
 
 # ---------------------------------------------------------------------------
-# Gateware simulation. The driver is HDL/test/run_simulation.py; run it with --help for
-# every option.
+# Gateware simulation. HDL/test/run_simulation.py drives these targets, and you can run it
+# with --help to list every option.
 # ---------------------------------------------------------------------------
 
 hdl-sim:
@@ -103,8 +103,8 @@ hdl-lint:
 	verilator --lint-only -Wall --top-module PFSOC_DSP_FLOW_TOP \
 	    $(HDL_DESIGN_FILES) $(wildcard $(ROOT)/CoreIP/model/*.sv) $(wildcard HDL/model/*.sv)
 
-# Each of these runs a test that is meant to fail, and succeeds only if it fails with the
-# message that shows the check caught the fault (a build error would not count).
+# Each of these two commands runs a test that is meant to fail, and succeeds only if the test
+# fails with the message that shows the check caught the fault, so a build error does not count.
 hdl-selftest:
 	@out=$$($(HDL_DRIVER) --runs 1 --corrupt-golden 2>&1); \
 	    echo "$$out" | grep -q "differ from the expected results" \

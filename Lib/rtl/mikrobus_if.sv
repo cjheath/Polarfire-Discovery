@@ -1,6 +1,7 @@
 // mikrobus_if.sv
 //
-// A mikroBUS socket (MIKROE specification), named from the host's side. The spi,
+// This interface is a mikroBUS socket (MIKROE specification), named from the host's
+// side. The spi,
 // i2c, uart and gpio modports each give a group of the signals to one module, and
 // the pads modport is the view of the pad buffers. Directions are the host's:
 //   spi    sck, mosi and cs are outputs, miso an input

@@ -1,18 +1,18 @@
 // UART_BYTE_RECEIVER.sv
 //
-// Reads one byte at a time from COREUART's parallel interface and presents it
-// with a valid/accept handshake. UART_IF uses it for every byte the host
-// sends (AN5165/DemoHardware.md section 3, "The wire protocol").
+// This module reads one byte at a time from COREUART's parallel interface and
+// presents it with a valid/accept handshake. UART_IF uses it for every byte
+// the host sends (AN5165/DemoHardware.md section 3, "The wire protocol").
 //
-// COREUART interface contract:
+// COREUART's interface works like this:
 //   - uart_rx_ready_i goes high when a received byte is waiting on
 //     uart_rx_data_i.
 //   - Pulsing uart_read_strobe_no low tells COREUART the byte has been read,
 //     and uart_rx_ready_i then falls one or more clocks later.
 //
-// The module holds the strobe low until uart_rx_ready_i has fallen, so it
-// never reads the same byte twice and does not depend on how many clocks the
-// UART takes to clear the ready flag.
+// The module holds the strobe low until uart_rx_ready_i has fallen. It
+// therefore never reads a byte twice, however many clocks the UART takes to
+// clear the ready flag.
 
 module UART_BYTE_RECEIVER (
   input  logic       clk_i,
@@ -24,8 +24,7 @@ module UART_BYTE_RECEIVER (
   output logic       uart_read_strobe_no,
 
   // Byte handshake with the consumer. rx_valid_o stays high until the
-  // consumer pulses rx_accept_i; only then does the module look for the next
-  // byte.
+  // consumer pulses rx_accept_i, and the module then looks for the next byte.
   output logic       rx_valid_o,
   output logic [7:0] rx_data_o,
   input  logic       rx_accept_i

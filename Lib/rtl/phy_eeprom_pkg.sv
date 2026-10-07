@@ -1,6 +1,6 @@
 // phy_eeprom_pkg.sv
 //
-// Result codes of a phy_eeprom operation.
+// This package defines the result codes of a phy_eeprom operation.
 
 package phy_eeprom_pkg;
 

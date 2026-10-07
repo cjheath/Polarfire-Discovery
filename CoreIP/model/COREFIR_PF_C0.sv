@@ -1,17 +1,18 @@
 // COREFIR_PF_C0.sv  (simulation model)
 //
-// Behavioural model of the CoreFIR_PF core as configured in AN5165: 127 taps,
-// symmetric, 16-bit signed data and coefficients, 48-bit output. The
-// arithmetic and timing are those of AN5165/DemoHardware.md section 6, written from
-// measurements of the real core because its source is encrypted.
+// This is a behavioural model of the CoreFIR_PF core as configured in AN5165:
+// 127 taps, symmetric, 16-bit signed data and coefficients, 48-bit output. Its
+// arithmetic and timing follow AN5165/DemoHardware.md section 6, which was
+// written from measurements of the real core because its source is encrypted.
 //
-// Coefficients: the sequencer sends 64 words, the centre tap first (AN5165/DemoHardware.md
-// section 5 phase 1). The word received i-th (counting from 0) is c[63 - i],
-// and the 127 taps are h[t] = c[t] for t <= 63, mirrored about t = 63.
+// The sequencer sends 64 coefficient words, the centre tap first
+// (AN5165/DemoHardware.md section 5 phase 1). The word received i-th (counting
+// from 0) is c[63 - i], and the 127 taps are h[t] = c[t] for t <= 63, mirrored
+// about t = 63.
 //
-// Samples: the model keeps every accepted sample in a delay line that moves
-// only when DATAI_VALID is high, so the line holds its contents between runs.
-// FIRO follows the delay line combinationally:
+// The model keeps every accepted sample in a delay line that moves only when
+// DATAI_VALID is high, so the line holds its contents between runs. FIRO
+// follows the delay line combinationally:
 //
 //     FIRO = sum over t of h[t] * x[count - 46 - t]
 //
@@ -19,8 +20,9 @@
 // timing (AN5165/DemoHardware.md section 5 phase 2) output word n then equals
 // sum h[t] * x[n - 47 - t], the formula of AN5165/DemoHardware.md section 6.
 //
-// Not modelled: the real core's start-up behaviour for the first 47 output
-// words of a run (AN5165/DemoHardware.md section 6, "The first 47 outputs").
+// The model does not reproduce the real core's start-up behaviour for the
+// first 47 output words of a run (AN5165/DemoHardware.md section 6, "The first
+// 47 outputs").
 
 module COREFIR_PF_C0 (
   input  logic               CLK,

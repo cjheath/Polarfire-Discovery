@@ -1,17 +1,17 @@
 // core_fft.sv
 //
-// 256-point forward FFT with 16-bit data and conditional block scaling,
-// bit-exact with the AN5165 CoreFFT block. The arithmetic is the algorithm of
-// AN5165/DemoHardware.md section 7.1; that section is the specification of this file.
+// This module is a 256-point forward FFT with 16-bit data and conditional
+// block scaling, bit-exact with the AN5165 CoreFFT block. AN5165/DemoHardware.md
+// section 7.1 specifies the arithmetic.
 //
 // How it works
 //   - It takes the first 256 samples that arrive with sample_valid_i high and
 //     stores them in bit-reversed order. It ignores samples while it computes
 //     and streams its output.
 //   - It then runs 8 radix-2 decimation-in-time stages in place, one butterfly
-//     per clock, 128 butterflies per stage. Before each stage it decides
-//     whether to scale by 1/2: if any real or imaginary component of the
-//     stage's input is outside [-L, L-1] (L = 2^14 for stage 1, 2^13 later).
+//     per clock, 128 butterflies per stage. Before each stage
+//     it scales by 1/2 when any real or imaginary component of the stage's
+//     input is outside [-L, L-1] (L = 2^14 for stage 1, 2^13 for later stages).
 //   - The result stays in place in natural order. The module then raises
 //     output_ready_o and streams the bins X[0], X[1], ..., X[255], X[0], ...
 //     one per clock for OutputClocks clocks.
@@ -39,8 +39,9 @@
 // inputs have been written.
 
 module core_fft #(
-  // Clocks output_ready_o stays high. At least 257 are needed to read all bins
-  // plus the wrap back to X[0] that AN5165's capture logic relies on.
+  // output_ready_o stays high for this many clocks. You need at least 257 to
+  // read all bins plus the wrap back to X[0] that AN5165's capture logic
+  // relies on.
   parameter int unsigned OutputClocks = 512
 ) (
   input  logic               clk_i,
@@ -451,8 +452,8 @@ module core_fft #(
   assign output_ready_o      = output_ready_q;
 
 `ifndef SYNTHESIS
-  // The specification says every result fits in 16 bits. Flag a violation in
-  // simulation rather than wrapping silently.
+  // The specification says every result fits in 16 bits, so simulation flags a
+  // violation instead of wrapping silently.
   always_ff @(posedge clk_i) begin
     if (s3_valid_q) begin
       assert (top_re    == 19'(signed'(top_re[15:0]))

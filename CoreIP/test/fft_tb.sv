@@ -1,6 +1,6 @@
 // fft_tb.sv  (test)
 //
-// Checks core_fft against vectors from the Python model (an5165.corefft).
+// This testbench checks core_fft against vectors from the Python model (CoreIP/model/corefft.py).
 // For each vector it
 //   - feeds 256 samples, with random gaps on alternate vectors,
 //   - then feeds junk samples with valid high, which the core must ignore,
@@ -10,9 +10,9 @@
 //   - checks the clocks between the last accepted sample and output_ready_o
 //     are enough for the AN5165 sequencer (MinimumLatency).
 //
-// Plusargs: +vectors=<file> +count=<n>
-// File: per vector, 256 real inputs, 256 imaginary inputs, 256 expected real
-// bins and 256 expected imaginary bins, one decimal number per line.
+// The plusargs are +vectors=<file> and +count=<n>. The file holds, for each
+// vector, 256 real inputs, 256 imaginary inputs, 256 expected real bins and
+// 256 expected imaginary bins, one decimal number per line.
 
 `timescale 1ns / 1ps
 
@@ -98,7 +98,7 @@ module fft_tb;
     // The last sample is accepted on the next edge.
     drive(1'b1, $urandom_range(0, 65535) - 32768, $urandom_range(0, 65535) - 32768);
     accepted_at = cycle_count;
-    // Junk with valid high: ignored.
+    // The core ignores junk samples with valid high.
     repeat (300) drive(1'b1, $urandom_range(0, 65535) - 32768, $urandom_range(0, 65535) - 32768);
     drive(1'b0, 0, 0);
 

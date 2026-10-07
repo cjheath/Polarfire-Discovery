@@ -74,7 +74,7 @@ MUTATIONS = {
 
 
 def source(name: str, build: pathlib.Path, mutate: str | None) -> str:
-    """Path of an rtl or test file, or of a copy with the fault named by --mutate applied."""
+    """Returns the path of an rtl or test file, or of a copy with the fault named by --mutate applied."""
     path = LIB / ("test" if name.endswith("_tb.sv") or name.startswith("model_") else "rtl") / name
     if mutate and MUTATIONS[mutate][1] == name:
         _, _, old, new = MUTATIONS[mutate]

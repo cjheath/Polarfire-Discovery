@@ -1,10 +1,11 @@
 """Ubuntu-native driver for Microchip's AN5165 PolarFire SoC DSP FIR Filter Demo.
 
-Talks the same UART protocol as the original Windows-only GUI, reverse-engineered
-from UART_IF.v (see ../../ReverseEngineering.txt for the full derivation).
+This driver speaks the same UART protocol as the original Windows-only GUI,
+which AN5165/ReverseEngineering.txt derives from UART_IF.v.
 
-The bit-exact model of the CoreFFT block lives in CoreIP/model (corefft.py). Importing this
-package puts that folder on the import path, so `import corefft` works wherever you run from.
+Importing this package puts CoreIP/model on the import path, so
+`import corefft` (the bit-exact model of the CoreFFT block) works wherever
+you run from.
 """
 
 import pathlib

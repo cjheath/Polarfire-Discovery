@@ -1,4 +1,4 @@
-"""Filter Output tab: shows the hardware/mock FIR result and its FFT spectrum."""
+"""Filter Output tab: shows the hardware or mock FIR result and its FFT spectrum."""
 
 from __future__ import annotations
 
@@ -11,10 +11,10 @@ from .clock import SamplingClock
 
 
 class FilterOutputTab(QWidget):
-    """Populated only after a successful run() -- otherwise shows empty plots.
+    """Shows empty plots until a run() succeeds.
 
-    The spectrum is drawn against frequency in Hz, from 0 to half the sampling
-    clock, and is redrawn when the clock changes.
+    The tab draws the spectrum against frequency in Hz, from 0 to half the
+    sampling clock, and redraws it when the clock changes.
     """
 
     def __init__(self, clock: SamplingClock, parent: QWidget | None = None) -> None:

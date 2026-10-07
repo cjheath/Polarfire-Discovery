@@ -1,4 +1,4 @@
-// demo_top_tb.sv  (test)
+// demo_top_tb.sv
 //
 // Checks discovery_demo_top on its pads: the LEDs follow the DIP switches, push button 2
 // lights every LED and push button 1 resets the design. It stops with $fatal on the first

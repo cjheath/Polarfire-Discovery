@@ -2,25 +2,27 @@
 
 The FIR and the FFT are both bit-exact against real hardware.
 
-FIR: UART_IF.v carries N_COEFFS=64 unique coefficients -- the center tap plus
-63 mirrored pairs of a symmetric 127-tap filter. A coefficient sent at wire
-index k lands on output samples PIPELINE_DELAY+k and PIPELINE_DELAY+126-k. The
-first valid output appears PIPELINE_DELAY=47 samples after its input. The FIR
-keeps its delay line between runs, so the first FIR_HISTORY_SPAN outputs of a
-run depend on the last samples of the previous run; reference_fir_fft() takes
-them as previous_samples. Outputs below PIPELINE_DELAY are the previous run's
-pipeline tail, which the model approximates with the new coefficients.
+FIR: UART_IF.v carries N_COEFFS=64 unique coefficients, which are the
+center tap plus 63 mirrored pairs of a symmetric 127-tap filter. A
+coefficient sent at wire index k lands on output samples PIPELINE_DELAY+k and
+PIPELINE_DELAY+126-k, and the first valid output appears PIPELINE_DELAY=47
+samples after its input. The FIR keeps its delay line between runs, so the
+first FIR_HISTORY_SPAN outputs of a run depend on the last samples of the
+previous run, and reference_fir_fft() takes those as previous_samples.
+Outputs below PIPELINE_DELAY are the previous run's pipeline tail, which the
+model approximates with the new coefficients.
 
-FFT: CoreFFT reads fir_out[FFT_INPUT_SLICE], the 16-bit values you read back
-over UART, not the full-precision FIR sum. corefft (CoreIP/model) models the transform.
-The UART returns its bins rotated by FFT_READBACK_OFFSET: out[i] is bin
-(i + 1) % 256, so DC arrives last.
+The FIR output is FIRO[29:14], a bit-slice of the 48-bit sum, so results
+outside int16 wrap around instead of saturating. The quantization scale and
+the >> FIRO_SHIFT bit-slice come from the CoreFIR_PF and CoreFFT user guides
+and AN5165's SmartDesign wiring.
 
-The FIR output is FIRO[29:14], a bit-slice of the 48-bit sum: results outside
-int16 wrap around instead of saturating.
+FFT: CoreFFT reads fir_out[FFT_INPUT_SLICE], which holds the 16-bit values
+you read back over UART, not the full-precision FIR sum. The corefft module
+(CoreIP/model) models the transform. The UART returns the bins rotated by
+FFT_READBACK_OFFSET, so out[i] is bin (i + 1) % 256 and DC arrives last.
 
-The quantization scale and the >> FIRO_SHIFT bit-slice come from the
-CoreFIR_PF/CoreFFT user guides and AN5165's SmartDesign wiring.
+Both the FIR and the FFT are bit-exact against real hardware.
 """
 
 from __future__ import annotations
@@ -34,21 +36,20 @@ from .protocol import N_COEFFS, N_FFT, N_FIR_OUT, N_SAMPLES
 #: Sampling clock, in Hz, that the CLI and GUI assume unless you set another.
 DEFAULT_SAMPLING_HZ = 200e6
 
-#: Fixed-point scale: real-valued coefficients/samples are multiplied by this
-#: and rounded to int16 before being sent over the wire. Chosen to leave
-#: headroom below int16 full scale (32767) for typical filter/signal shapes.
+#: Fixed-point scale: coefficients and samples are multiplied by this and
+#: rounded to int16 before they go over the wire, which leaves headroom below
+#: int16 full scale (32767) for typical filter and signal shapes.
 SCALE = 2**14
 
-#: Right-shift CoreFIR_PF's full-precision (48-bit, sign-extended) output is
-#: truncated through in AN5165's own fabric wiring (FIRO[29:14]), per the
-#: SmartDesign trace in ReverseEngineering.txt. Fixed by the existing
-#: bitstream -- not a free parameter.
+#: Right-shift that AN5165's fabric wiring (FIRO[29:14]) applies to the
+#: 48-bit sign-extended CoreFIR_PF output, per the SmartDesign trace in
+#: AN5165/ReverseEngineering.txt. The bitstream fixes it, so it is not a free
+#: parameter.
 FIRO_SHIFT = 14
 
-#: Fixed hardware pipeline latency (in samples) between the input stream and
-#: the first valid FIR output sample -- measured empirically on real
-#: hardware via impulse response (see module docstring), not documented
-#: anywhere. Constant regardless of filter/signal content.
+#: Hardware pipeline latency, in samples, between the input stream and the
+#: first valid FIR output sample. Impulse-response measurements on real
+#: hardware give this value, and it does not depend on the filter or signal.
 PIPELINE_DELAY = 47
 
 #: The 256 FIR output samples handed to the 256-point FFT.
@@ -57,8 +58,8 @@ FFT_INPUT_SLICE = slice(128, 128 + N_FFT)
 #: UART bin i carries FFT bin (i + FFT_READBACK_OFFSET) % N_FFT.
 FFT_READBACK_OFFSET = 1
 
-#: Full symmetric filter length. UART_IF.v only carries the N_COEFFS unique
-#: values (center tap + mirrored pairs); see module docstring.
+#: Full symmetric filter length, of which UART_IF.v carries only the N_COEFFS
+#: unique values.
 N_TAPS = 2 * N_COEFFS - 1
 
 #: FIR outputs below this index depend on the previous run's samples.
@@ -69,11 +70,12 @@ def design_filter(kind: str, fs: float, low_hz: float, high_hz: float | None = N
                    numtaps: int = N_TAPS) -> np.ndarray:
     """Design a linear-phase FIR filter, mirroring the GUI's Filter Settings tab.
 
-    kind: one of "lowpass", "highpass", "bandpass", "bandstop".
-    Uses a rectangular (boxcar) window to match the GUI's default "Rectangle"
-    window setting. numtaps is the full symmetric filter length (127 by
-    default); returns only the first N_COEFFS (64) taps -- the center tap
-    and one mirrored half -- since that's all UART_IF.v reads off the wire.
+    kind is one of "lowpass", "highpass", "bandpass" or "bandstop". The design
+    uses a rectangular (boxcar) window, which matches the GUI's default
+    "Rectangle" window setting. numtaps is the full symmetric filter length
+    (127 by default). The function returns the first N_COEFFS (64) taps, which
+    are one mirrored half and the center tap, because UART_IF.v reads only
+    those off the wire.
     """
     nyq = fs / 2.0
     if kind == "lowpass":
@@ -100,9 +102,9 @@ def generate_signal(fs: float, n_samples: int, f1_hz: float, f2_hz: float,
 def full_kernel(coeffs: np.ndarray) -> np.ndarray:
     """Return the N_TAPS-long symmetric filter from its N_COEFFS unique taps.
 
-    design_filter() and the wire protocol carry only the first N_COEFFS taps
-    (the outer tap first, the center tap last); the FIR mirrors them about the
-    center tap.
+    design_filter() and the wire protocol carry only the first N_COEFFS taps,
+    with the outer tap first and the center tap last, and the FIR mirrors
+    them about the center tap.
     """
     coeffs = np.asarray(coeffs)
     if coeffs.shape != (N_COEFFS,):
@@ -113,12 +115,12 @@ def full_kernel(coeffs: np.ndarray) -> np.ndarray:
 def frequency_response(coeffs_f: np.ndarray, fs: float, n: int = 512):
     """Filter frequency response, for the GUI's "Filter Response" plot.
 
-    coeffs_f is the N_COEFFS unique taps from design_filter(); the response is
-    that of the full N_TAPS-long filter the FIR applies. Returns
-    (freqs_hz[n], magnitude_db[n]) for the *pre-quantization* float
-    coefficients -- this is a design-time preview, not something read back
-    from hardware. magnitude_db is clamped at -120 dB to keep deep nulls
-    (log(0)) from producing -inf.
+    coeffs_f is the N_COEFFS unique taps from design_filter(), and the
+    response is that of the full N_TAPS-long filter the FIR applies. The
+    function returns (freqs_hz[n], magnitude_db[n]) for the float coefficients
+    before quantization, so it previews the design and does not read anything
+    back from hardware. It clamps magnitude_db at -120 dB so that deep nulls
+    (log(0)) do not produce -inf.
     """
     w, h = freqz(full_kernel(np.asarray(coeffs_f, dtype=np.float64)), worN=n, fs=fs)
     magnitude_db = 20 * np.log10(np.maximum(np.abs(h), 1e-6))
@@ -126,15 +128,13 @@ def frequency_response(coeffs_f: np.ndarray, fs: float, n: int = 512):
 
 
 def fft_magnitude(x_f: np.ndarray, fs: float):
-    """Local (host-computed) spectrum preview of a real-valued signal.
+    """Host-computed spectrum preview of a real-valued signal.
 
-    Used for the GUI's Filter Input tab, which previews the input signal's
-    spectrum independently of the hardware/mock FFT of the *filtered*
-    output shown in the Filter Output tab (the original GUI's "Filter Input
-    Signal FFT" plot works the same way -- a host-side preview, not a
-    round-trip through the device).
-
-    Returns (freqs_hz, magnitude) via a real FFT (numpy.fft.rfft).
+    The GUI's Filter Input tab uses this preview of the input signal's
+    spectrum, which is independent of the hardware (or mock) FFT of the
+    filtered output that the Filter Output tab shows. The original GUI's
+    "Filter Input Signal FFT" plot works the same way. The function returns
+    (freqs_hz, magnitude) from a real FFT (numpy.fft.rfft).
     """
     x = np.asarray(x_f, dtype=np.float64)
     spectrum = np.fft.rfft(x)
@@ -164,7 +164,7 @@ def fft_spectrum(fft_re_i16: np.ndarray, fft_im_i16: np.ndarray, fs: float):
 
 
 def quantize(x: np.ndarray, scale: int = SCALE) -> np.ndarray:
-    """Round-and-scale float samples to int16, raising if any value would clip."""
+    """Scale and round float samples to int16, raising if any value would clip."""
     scaled = np.round(np.asarray(x, dtype=np.float64) * scale)
     if np.any(scaled > 32767) or np.any(scaled < -32768):
         raise ValueError("quantize: value out of int16 range -- reduce amplitude or SCALE")
@@ -177,7 +177,7 @@ def dequantize(x: np.ndarray, scale: int = SCALE) -> np.ndarray:
 
 
 def reference_fft(fir_out_i16: np.ndarray):
-    """Return (fft_re_i16[256], fft_im_i16[256], n_scaled) the hardware sends for fir_out.
+    """Return (fft_re_i16[256], fft_im_i16[256], n_scaled), as the hardware sends them for fir_out.
 
     fir_out_i16 is the 1024 FIR output samples. The bins come back in UART
     order, rotated by FFT_READBACK_OFFSET. n_scaled counts the FFT stages that
@@ -216,9 +216,9 @@ def reference_fir_fft(coeffs_i16: np.ndarray, samples_i16: np.ndarray,
         if history.shape != (N_SAMPLES,):
             raise ValueError(f"previous_samples must have shape ({N_SAMPLES},), got {history.shape}")
 
-    # coeffs is the center tap + one mirrored half (N_COEFFS values); rebuild
-    # the full N_TAPS-length symmetric kernel the way CoreFIR_PF does in
-    # hardware before convolving the previous and current runs as one stream.
+    # coeffs holds the center tap and one mirrored half (N_COEFFS values). The
+    # full N_TAPS-length symmetric kernel is rebuilt as CoreFIR_PF does in
+    # hardware, then convolved with the previous and current runs as one stream.
     stream = np.convolve(np.concatenate([history, samples]), full_kernel(coeffs))
     first = N_SAMPLES - PIPELINE_DELAY
     fir_full_precision = stream[first:first + N_FIR_OUT]

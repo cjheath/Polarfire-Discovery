@@ -1,21 +1,22 @@
 // core_uart.sv
 //
-// UART with COREUART's parallel (non-FIFO) interface in the configuration the
-// AN5165 design uses: 8 data bits, no parity, one stop bit, least significant
-// bit first. AN5165/DemoHardware.md section 3 and AN5165/HDL/UART_BYTE_RECEIVER.sv and
-// AN5165/HDL/UART_BYTE_SENDER.sv describe how the design uses the interface.
+// This UART has COREUART's parallel (non-FIFO) interface in the configuration
+// the AN5165 design uses: 8 data bits, no parity, one stop bit, least
+// significant bit first. AN5165/DemoHardware.md section 3,
+// AN5165/HDL/UART_BYTE_RECEIVER.sv and AN5165/HDL/UART_BYTE_SENDER.sv describe
+// how the design uses the interface.
 //
 // Bit time
-//   bit_clocks_i clocks per serial bit, an input so a baud rate can be set at
-//   run time. For COREUART's divider values it is
+//   bit_clocks_i sets the clocks per serial bit, so you can set the baud rate
+//   at run time. For COREUART's divider values it is
 //   16 * (BAUD_VAL + 1) + 2 * BAUD_VAL_FRACTION. The board's 115,207 baud from
-//   a 200 MHz clock is 1736.
+//   a 200 MHz clock needs 1736.
 //
 // Receive
 //   The serial input is synchronised with two flops. A start bit is checked at
 //   the middle of its bit time and each data bit and the stop bit is sampled
 //   at its middle. At the stop bit rx_ready_o rises with the byte on
-//   rx_data_o. If rx_ready_o is still high from an unread byte, the new byte
+//   rx_data_o. If rx_ready_o is high from an unread byte, the new byte
 //   is dropped and rx_overflow_o is set. A stop bit that reads low sets
 //   rx_framing_error_o. A low read_strobe_ni with rx_ready_o high reads the
 //   byte; rx_ready_o then falls RxClearClocks clock edges after the first edge
@@ -29,8 +30,8 @@
 //   byte moves into it and tx_ready_o rises again. With HoldingRegister 0,
 //   tx_ready_o instead stays low until the whole byte has been sent.
 //
-// The defaults take 3 clocks to respond, as the original AN5165 RTL needs at
-// least 2 (AN5165/HDL/README.md, "Problems in the original RTL").
+// The defaults respond after 3 clocks, because the original AN5165 RTL needs
+// at least 2 (AN5165/HDL/README.md, "Problems in the original RTL").
 
 module core_uart #(
   parameter bit          HoldingRegister = 1'b1,

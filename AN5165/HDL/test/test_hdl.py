@@ -1,8 +1,8 @@
 """The SystemVerilog design in AN5165/HDL/, simulated with Verilator against the Python emulation.
 
-These tests build and run the simulation (about half a minute each). They
-skip when Verilator is not installed. Run only these with `pytest -m hdl`, or
-leave them out with `pytest -m "not hdl"`.
+Each test builds and runs a simulation, which takes about half a minute, and
+skips when Verilator is not installed. You can run only these tests with
+`pytest -m hdl`, or leave them out with `pytest -m "not hdl"`.
 """
 
 import os

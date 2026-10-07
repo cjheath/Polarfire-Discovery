@@ -1,8 +1,8 @@
 // mdio_if.sv
 //
-// The two-wire management bus of an Ethernet PHY, with the data line split into
+// This interface is the two-wire management bus of an Ethernet PHY, with the data line split into
 // input, output and output-enable. The manager modport is the station manager that
-// drives mdc; the bus modport is the view of whatever carries the signals on.
+// drives mdc; the bus modport is the view from whatever carries the signals.
 
 interface mdio_if;
   // verilator lint_off UNDRIVEN

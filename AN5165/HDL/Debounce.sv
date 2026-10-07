@@ -1,20 +1,20 @@
 // Debounce.sv
 //
-// Turns a noisy push-button level into a short, clean pulse. AN5165/DemoHardware.md
-// section 2 ("Clocks, reset and pins") describes where the pulse goes: it is
-// inverted and drives the fabric reset input of the DSP design.
+// This module turns a noisy push-button level into a short, clean pulse.
+// The pulse is inverted and drives the fabric reset input of the DSP design
+// (AN5165/DemoHardware.md section 2, "Clocks, reset and pins").
 //
-// Behaviour:
-//   1. The switch is passed through a two-flop synchroniser.
+// The module works in four steps:
+//   1. A two-flop synchroniser samples the switch.
 //   2. A counter measures how long the synchronised switch has held one
-//      value. Any change restarts the count.
-//   3. After StableCycles clocks without a change the input counts as settled
-//      and the module follows the inverse of the switch level, so a settled
-//      LOW switch (pressed) reads as "pressed".
+//      value, and any change restarts the count.
+//   3. After StableCycles clocks without a change the switch counts as
+//      settled, and the module follows the inverse of its level, so a settled
+//      LOW switch reads as "pressed".
 //   4. press_pulse_o is high for two clocks each time "pressed" begins.
 //
-// The module generates its own internally synchronised reset, so rst_ni may
-// be asserted asynchronously and released at any time.
+// The module synchronises its own reset, so you can assert rst_ni
+// asynchronously and release it at any time.
 
 module Debounce #(
   // Clocks the switch must stay unchanged to count as settled.
@@ -89,8 +89,7 @@ module Debounce #(
     end
   end
 
-  // High from the clock "pressed" rises until it has been seen two clocks
-  // later: a two-clock pulse.
+  // The pulse is high from the clock "pressed" rises until two clocks later.
   assign press_pulse_o = pressed_q & ~pressed_delayed_q[1];
 
 endmodule

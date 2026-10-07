@@ -1,5 +1,6 @@
-# CoreIP/Makefile: synthesizable clones of Microchip's CoreUART, CoreFIR and CoreFFT, and
-# their tests. The driver is test/run_core_tests.py. Run "make" here to list the targets.
+# This Makefile builds and tests the synthesizable clones of Microchip's CoreUART,
+# CoreFIR and CoreFFT. test/run_core_tests.py is the driver. You can run "make" here
+# to list the targets.
 
 include ../tools/common.mk
 
@@ -44,7 +45,7 @@ lint:
 all:
 	$(CORE_DRIVER) all
 
-# The FFT twiddle ROM is generated from model/corefft.py.
+# tools/generate_twiddle_rom.py generates the FFT twiddle ROM from model/corefft.py.
 rom:
 	$(PYTHON) tools/generate_twiddle_rom.py
 

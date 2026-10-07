@@ -1,7 +1,7 @@
 // phy_eeprom_tb.sv  (test)
 //
-// phy_eeprom, mdio_master and mdio_owner_mux against the bit-level PHY model, with a
-// second mdio_master standing in for the MSS Ethernet controller. It checks reads,
+// This test runs phy_eeprom, mdio_master and mdio_owner_mux against the bit-level PHY
+// model, with a second mdio_master standing in for the MSS Ethernet controller. It checks reads,
 // writes, the write safeguards, bus ownership, timeouts and a PHY that does not answer.
 // It stops with $fatal on the first difference.
 

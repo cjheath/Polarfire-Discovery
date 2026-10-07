@@ -1,7 +1,8 @@
-"""The synthesizable cores in CoreIP/, simulated with Verilator.
+"""These tests simulate the synthesizable cores in CoreIP/ with Verilator.
 
-Each test builds and runs a simulation (20 to 90 seconds). They skip when
-Verilator is not installed. Run only these with `pytest CoreIP/test/test_cores.py`.
+Each test builds and runs a simulation (20 to 90 seconds). The tests skip when
+Verilator is not installed. You can run only these with
+`pytest CoreIP/test/test_cores.py`.
 """
 
 import pathlib

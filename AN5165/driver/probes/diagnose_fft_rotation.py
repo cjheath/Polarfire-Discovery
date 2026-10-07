@@ -1,21 +1,19 @@
 #!/usr/bin/env python3
-"""Diagnostic (not a pytest test -- needs real hardware): test whether
-CoreFFT's input window is right in CONTENT but wrong in ROTATIONAL ORDER.
+"""Hardware diagnostic (not a pytest test, and it needs a real board).
 
-Motivation (see FILTERCONTROL_FSM.v): FFT_I_VALID is asserted for 897
-cycles (input addresses 127 through 1023), not just the 256 CoreFFT
-actually needs -- consistent with a circular/modulo-256 write buffer that
-keeps getting overwritten for the whole stream, rather than a one-shot fill.
-If so, the final 256-sample window's VALUES could be exactly right while
-their rotational start point is wrong. A circular rotation only changes an
-FFT's per-bin PHASE, never its MAGNITUDE (DFT shift theorem) -- so this
-first checks every offset with a magnitude-ONLY metric (insensitive to
-rotation) to see if anything suddenly looks clean that didn't with the
-phase-sensitive metric, then brute-forces all 256 rotations of the best
-candidates to find the exact alignment.
+The script tests whether CoreFFT's input window has the right content in the
+wrong rotational order. FILTERCONTROL_FSM.v asserts FFT_I_VALID for 897 cycles
+(input addresses 127 through 1023), not just the 256 that CoreFFT needs, which
+suggests a circular modulo-256 write buffer that the stream keeps overwriting.
+That buffer could hold the right 256 values with the wrong rotational start
+point. A circular rotation changes the phase of each FFT bin but never its
+magnitude (the DFT shift theorem), so the script first scores every offset
+with a magnitude-only metric, which ignores rotation. It then tries all 256
+rotations of the best candidates with a phase-sensitive metric to find the
+exact alignment.
 
 Usage: python probes/diagnose_fft_rotation.py [ftdi-url]
-Default port: ftdi://0x1514:0x2008/4
+The default port is ftdi://0x1514:0x2008/4.
 """
 
 from __future__ import annotations

@@ -1,10 +1,10 @@
 // ORIGINAL_DSP_FLOW_TOP.sv  (test support)
 //
-// Wires the original Microchip RTL (the original UART_IF.v and
-// FILTER_CONTROL_FSM.v, copied under the names ORIGINAL_UART_IF and
-// ORIGINAL_FILTERCONTROL_FSM by run_simulation.py) to the same models and
-// buffers as PFSOC_DSP_FLOW_TOP, following the connections in the original
-// SmartDesign (PFSOC_DSP_FLOW_TOP.tcl). It has the same ports as
+// This module wires the original Microchip RTL to the same models and buffers
+// as PFSOC_DSP_FLOW_TOP, following the connections in the original SmartDesign
+// (PFSOC_DSP_FLOW_TOP.tcl). run_simulation.py copies the original UART_IF.v
+// and FILTER_CONTROL_FSM.v under the names ORIGINAL_UART_IF and
+// ORIGINAL_FILTERCONTROL_FSM. The module has the same ports as
 // PFSOC_DSP_FLOW_TOP, so the testbench can use either.
 
 module ORIGINAL_DSP_FLOW_TOP (

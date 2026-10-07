@@ -28,7 +28,7 @@ def test_connect_and_run_round_trip():
 
 
 def test_run_can_be_called_multiple_times_without_reconnecting():
-    """Matches the real FSM: after one "9"/"F" handshake, "h" can repeat."""
+    """As in the real FSM, "h" repeats after one "9"/"F" handshake."""
     with MockLink(response_fn=_zeros_response) as link:
         link.connect()
         coeffs = np.zeros(N_COEFFS, dtype=np.int16)
@@ -58,7 +58,7 @@ def test_wrong_length_coeffs_raises_value_error():
 
 
 def test_missing_connect_ack_raises_protocol_error():
-    """If the device never answers the connect request, we must not hang forever."""
+    """The link raises ProtocolError, and does not hang, when the device never answers the connect request."""
     import os
 
     import serial
@@ -72,7 +72,7 @@ def test_missing_connect_ack_raises_protocol_error():
     try:
         link = AN5165Link(ser)
         with pytest.raises(ProtocolError):
-            link.connect()  # nothing on the other end of the pty will ever answer
+            link.connect()  # nothing on the other end of the pty answers
     finally:
         ser.close()
         os.close(master_fd)

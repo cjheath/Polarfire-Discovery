@@ -4,11 +4,11 @@
 Examples:
     python cli.py --mock
     python cli.py --port /dev/ttyACM0 --filter lowpass --low 10e6 --high 20e6
-    python cli.py --port ftdi://0x1514:0x2008/1 --filter lowpass  # via libusb
+    python cli.py --port ftdi://0x1514:0x2008/4 --filter lowpass  # via libusb
 
---mock runs entirely against an in-process mock FPGA (an5165.mock_fpga) and
-additionally checks the result against an5165.dsp.reference_fir_fft, so this
-also serves as a hardware-free integration smoke test.
+--mock runs against an in-process mock FPGA (an5165.mock_fpga), so the
+command also works as a hardware-free integration smoke test. Every run,
+mock or hardware, compares the result with the software reference model.
 """
 
 from __future__ import annotations
@@ -26,8 +26,8 @@ def build_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--mock", action="store_true", help="run against an in-process mock FPGA")
     p.add_argument("--port", help="serial port, e.g. /dev/ttyACM0, or a pyftdi URL like "
-                   "ftdi://0x1514:0x2008/1 to talk directly via libusb, bypassing the OS "
-                   "serial driver (needs the pyftdi package; ignored with --mock)")
+                   "ftdi://0x1514:0x2008/4 that talks directly via libusb and bypasses the OS "
+                   "serial driver (the URL needs the pyftdi package; --mock ignores this option)")
     p.add_argument("--filter", default="lowpass",
                    choices=["lowpass", "highpass", "bandpass", "bandstop"])
     p.add_argument("--fs", type=float, default=dsp.DEFAULT_SAMPLING_HZ, help="sampling frequency, Hz")
@@ -39,8 +39,8 @@ def build_args() -> argparse.Namespace:
     p.add_argument("--amplitude", type=float, default=0.25,
                    help="test-signal amplitude as a fraction of full scale (0-1)")
     p.add_argument("--verbose", "-v", action="store_true",
-                   help="print each protocol step (bytes sent/received) to stderr as it "
-                        "happens, to see exactly how far a run got before any error")
+                   help="print each protocol step (bytes sent and received) to stderr as it "
+                        "happens, which shows how far a run got before an error")
     args = p.parse_args()
     if not args.mock and not args.port:
         p.error("--port is required unless --mock is given")
@@ -76,11 +76,11 @@ def main() -> int:
         source = "hardware"
         print("Run complete.")
 
-    # Compare against the software reference model. The FIR is checked from
-    # FIR_HISTORY_SPAN on, where it no longer depends on the previous run. The
-    # FFT is checked against the fir_out the device returned, so a board that
-    # still holds an earlier run's samples passes too. In --mock mode both
-    # sides come from the same model, so this only exercises the plumbing.
+    # Compare against the software reference model. The FIR check starts at
+    # FIR_HISTORY_SPAN, where the output no longer depends on the previous
+    # run. The FFT check uses the fir_out the device returned, so a board that
+    # holds an earlier run's samples passes too. In --mock mode both sides
+    # come from the same model, so the check exercises only the plumbing.
     exp_fir, _, _, _ = dsp.reference_fir_fft(coeffs_i16, samples_i16)
     settled = slice(dsp.FIR_HISTORY_SPAN, None)
     if not np.array_equal(fir_out[settled], exp_fir[settled]):

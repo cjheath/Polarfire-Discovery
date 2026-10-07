@@ -3,9 +3,9 @@
 
     python3 gui.py
 
-Mirrors the layout and workflow of the original Windows-only demo GUI. See
-an5165/gui/__init__.py and AN5165/ReverseEngineering.txt for the design notes, and
-README.md for setup/usage instructions.
+The GUI follows the layout and workflow of the original Windows-only demo
+GUI, as an5165/gui/__init__.py describes. AN5165/README.md has the setup and
+usage instructions.
 """
 
 from __future__ import annotations

@@ -1,10 +1,11 @@
 // UART_IF.sv
 //
-// Host protocol engine. Implements the byte protocol in AN5165/DemoHardware.md section 3
-// ("The wire protocol") on top of two byte helpers, and moves the data between
-// the UART and the RAM buffers of AN5165/DemoHardware.md section 4.
+// This is the host protocol engine. It implements the byte protocol of
+// AN5165/DemoHardware.md section 3 ("The wire protocol") on top of two byte
+// helpers, and moves the data between the UART and the RAM buffers of
+// AN5165/DemoHardware.md section 4.
 //
-// One host session looks like this (states in brackets):
+// A host session looks like this, with the states in brackets:
 //
 //   host '9'  -> board 'F'      once after reset        [StWaitConnectRequest,
 //                                                         StSendConnectAck]
@@ -17,16 +18,16 @@
 //   board 1536 result words: 1024 FIR output, 256 FFT real, 256 FFT imaginary
 //                                                       [StWaitFilterComplete,
 //                                                        StSendResult*]
-//   ...then back to waiting for 'h'; '9' is not listened for again.
+//   ...then back to waiting for 'h'; the engine ignores '9' from here on.
 //
-// Bytes that arrive when a handshake byte is expected, but differ from it, are
-// read and ignored.
+// The engine reads and ignores any byte that arrives where a handshake byte is
+// expected but differs from it.
 
 module UART_IF (
   input  logic        clk_i,
   input  logic        rst_ni,
 
-  // COREUART parallel interface (all byte-wide, see the two helper modules).
+  // COREUART parallel interface, byte-wide, handled by the two helper modules.
   input  logic [7:0]  uart_rx_data_i,
   input  logic        uart_rx_ready_i,
   output logic        uart_read_strobe_no,
@@ -34,7 +35,7 @@ module UART_IF (
   output logic [7:0]  uart_tx_data_o,
   output logic        uart_write_strobe_no,
 
-  // Word written to a buffer. Shared by the coefficient and sample buffers.
+  // Word written to a buffer, shared by the coefficient and sample buffers.
   output logic [15:0] write_data_o,
 
   // Coefficient buffer write port (one-clock write enable).
@@ -144,7 +145,7 @@ module UART_IF (
   logic [15:0] write_data_q, write_data_d;
   logic [10:0] write_address_q, write_address_d;
 
-  // Which result buffer holds the word at word_index_q, and where in it.
+  // The result buffer that holds the word at word_index_q, and the word's address in it.
   typedef enum logic [1:0] {
     SectionFirOutput,
     SectionFftReal,
@@ -280,8 +281,8 @@ module UART_IF (
         end
       end
 
-      // 'i' goes out while the filter runs; the start request is withdrawn
-      // once the UART has taken the byte.
+      // 'i' goes out while the filter runs, and the engine withdraws the start
+      // request once the UART has taken the byte.
       StSendSamplesAck: begin
         send_request = 1'b1;
         send_data    = SamplesAckByte;
@@ -368,7 +369,7 @@ module UART_IF (
   assign sample_write_address_o     = write_address_q[9:0];
   assign filter_start_o             = filter_start_q;
 
-  // Result reads: the enable is high only in StReadResultWord, for the buffer
+  // Each read enable is high only in StReadResultWord, and only for the buffer
   // that holds the current word.
   logic reading_result;
   assign reading_result = (state_q == StReadResultWord);

@@ -16,29 +16,29 @@
 # ---------------------------------------------------------------------------
 # Python environment (for anyone new to Python)
 # ---------------------------------------------------------------------------
-# The project's Python packages live in a "virtual environment", a private
-# folder called .venv, so they do not touch the rest of your machine. "make
-# venv" below sets it up once. To do the same by hand:
+# A "virtual environment" is a private folder, here called .venv, that holds the
+# project's Python packages, so they do not touch the rest of your machine. You set
+# it up once with "make venv" below, or by hand like this:
 #
 #     python3 -m venv .venv
 #     source .venv/bin/activate
 #     python3 -m pip install -r requirements.txt
 #
-# In every new terminal, "activate" it again before running anything by hand
-# (your prompt then starts with "(.venv)"):
+# You activate the environment again in every new terminal before you run anything
+# by hand, and your prompt then starts with "(.venv)":
 #
 #     source .venv/bin/activate
 #
-# The Makefiles use .venv/bin/python when the folder exists, so the targets
-# work whether or not you have activated the environment.
+# The Makefiles use .venv/bin/python when the folder exists, so the targets work
+# whether or not you have activated the environment.
 #
 # The simulation targets also need Verilator 5 (https://verilator.org) on your PATH.
 #
 # Build products
 # ---------------------------------------------------------------------------
-# Nothing is built in the source folders. The simulations build into the build/ folder
-# beside each directory's tests, and Python writes __pycache__ and .pytest_cache. Git
-# ignores all of those, and "make clean" removes them.
+# The simulations build into the build/ folder beside each directory's tests, and
+# Python writes __pycache__ and .pytest_cache. Git ignores all of those, and
+# "make clean" removes them.
 # ---------------------------------------------------------------------------
 
 include tools/common.mk

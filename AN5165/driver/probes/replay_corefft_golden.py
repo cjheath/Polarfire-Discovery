@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Hardware check (not a pytest test -- needs a real board): replay the golden
-CoreFFT vectors in CoreIP/test/data/corefft_golden.npz and compare the board's FFT
-output with both the stored result and an5165.corefft.
+"""Hardware check (not a pytest test, and it needs a real board).
 
-Each vector is sent as the input samples under an identity filter (center tap
-1.0), so fir_out[128:384] equals the vector's window exactly.
+The script replays the golden CoreFFT vectors in
+CoreIP/test/data/corefft_golden.npz and compares the board's FFT output with
+both the stored result and the corefft model (CoreIP/model). It sends each
+vector as the input samples under an identity filter (center tap 1.0), so
+fir_out[128:384] equals the vector's window exactly.
 
 Usage: python probes/replay_corefft_golden.py [ftdi-url] [stride]
-Default port: ftdi://0x1514:0x2008/4. A stride of N replays every Nth vector.
-Exits 1 if any vector differs.
+The default port is ftdi://0x1514:0x2008/4, and a stride of N replays every
+Nth vector. The script exits 1 if any vector differs.
 """
 
 from __future__ import annotations

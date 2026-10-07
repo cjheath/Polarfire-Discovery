@@ -1,15 +1,15 @@
 // PFSOC_DSP_FLOW_TOP.sv
 //
-// Structural top of the DSP design: connects the protocol engine, the
-// sequencer, the five RAM buffers, the FIR and the FFT. In the original
-// design this is a Libero SmartDesign (PFSOC_DSP_FLOW_TOP.tcl); this file
-// reproduces its connections. AN5165/DemoHardware.md section 1 has the block diagram and
-// section 4 lists the buffers.
+// This is the structural top of the DSP design. It connects the protocol
+// engine, the sequencer, the five RAM buffers, the FIR and the FFT, and
+// reproduces the connections of the original Libero SmartDesign
+// (PFSOC_DSP_FLOW_TOP.tcl). AN5165/DemoHardware.md section 1 has the block
+// diagram and section 4 lists the buffers.
 //
 // The FIR, the FFT and the buffers are vendor cores. In simulation the models
-// under model/ stand in for them, using the same module and port names Libero
-// generates. The UART itself sits outside this module (it is instantiated one
-// level up, next to the clock and reset blocks).
+// under model/ stand in for them, using the module and port names Libero
+// generates. The UART sits outside this module, one level up, next to the
+// clock and reset blocks.
 
 module PFSOC_DSP_FLOW_TOP (
   input  logic       clk_i,
@@ -39,7 +39,7 @@ module PFSOC_DSP_FLOW_TOP (
   logic        sample_write_enable;
   logic [9:0]  sample_write_address;
 
-  // Protocol engine <- result buffers.
+  // Result buffers -> protocol engine.
   logic        fir_output_read_enable;
   logic [9:0]  fir_output_read_address;
   logic [15:0] fir_output_read_data;

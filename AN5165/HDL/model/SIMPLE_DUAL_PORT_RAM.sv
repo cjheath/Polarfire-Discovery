@@ -1,12 +1,14 @@
 // SIMPLE_DUAL_PORT_RAM.sv  (simulation model)
 //
-// Behavioural stand-in for the PolarFire PF_TPSRAM core as configured in
-// AN5165: one clock, one write port, one read port, 16-bit words.
+// This module is a behavioural stand-in for the PolarFire PF_TPSRAM core as
+// configured in AN5165 (AN5165/DemoHardware.md section 4). It has one clock,
+// one write port, one read port and 16-bit words.
 //   - A write happens on the clock edge when write_enable_i is high.
-//   - A read happens on the clock edge when read_enable_i is high; the data
-//     appears on read_data_o after that edge and holds until the next read.
-// See AN5165/DemoHardware.md section 4. Not part of the design: Libero supplies the real
-// RAM.
+//   - A read happens on the clock edge when read_enable_i is high, and the
+//     data appears on read_data_o after that edge and holds until the next
+//     read.
+// Libero supplies the real RAM, so the design itself does not include this
+// module.
 
 module SIMPLE_DUAL_PORT_RAM #(
   parameter int unsigned AddressWidth = 10

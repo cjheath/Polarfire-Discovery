@@ -1,17 +1,17 @@
 // UART_BYTE_SENDER.sv
 //
-// Writes one byte at a time to COREUART's parallel interface. UART_IF uses it
-// for every byte it sends to the host (AN5165/DemoHardware.md section 3).
+// This module writes one byte at a time to COREUART's parallel interface.
+// UART_IF uses it for every byte it sends to the host
+// (AN5165/DemoHardware.md section 3).
 //
-// COREUART interface contract:
+// COREUART's interface works like this:
 //   - uart_tx_ready_i is high while COREUART can accept a byte.
 //   - Holding uart_write_strobe_no low with a byte on uart_tx_data_o writes
-//     that byte; uart_tx_ready_i then falls to show the byte was taken.
+//     that byte, and uart_tx_ready_i then falls to show the byte was taken.
 //
-// The module drives the strobe and data together once the UART is ready, keeps
-// them steady until uart_tx_ready_i falls, then releases the strobe and
-// reports send_done_o for one clock. The data bus stays valid while the
-// strobe is low.
+// Once the UART is ready, the module drives the strobe and data together and
+// keeps them steady until uart_tx_ready_i falls. It then releases the strobe
+// and raises send_done_o for one clock.
 
 module UART_BYTE_SENDER (
   input  logic       clk_i,

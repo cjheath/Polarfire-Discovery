@@ -1,7 +1,7 @@
 // apb_if.sv
 //
-// AMBA APB3 bus, as the MSS FIC3 port and CoreAPB3 use it. The requester drives
-// psel, penable, pwrite, paddr and pwdata; the completer drives prdata, pready
+// This interface is the AMBA APB3 bus, as the MSS FIC3 port and CoreAPB3 use it.
+// The requester drives psel, penable, pwrite, paddr and pwdata; the completer drives prdata, pready
 // and pslverr.
 
 interface apb_if #(

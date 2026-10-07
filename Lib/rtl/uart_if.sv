@@ -1,7 +1,7 @@
 // uart_if.sv
 //
-// An asynchronous serial link as seen by the host side. The host modport drives txd
-// and reads rxd. The bus modport is the view of whatever carries the signals on.
+// This interface is an asynchronous serial link as the host side sees it. The host modport drives txd
+// and reads rxd. The bus modport is the view from whatever carries the signals.
 
 interface uart_if;
   // verilator lint_off UNDRIVEN

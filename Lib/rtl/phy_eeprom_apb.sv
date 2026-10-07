@@ -1,7 +1,7 @@
 // phy_eeprom_apb.sv
 //
-// APB registers for a phy_eeprom driver, so MSS software can use the PHY's EEPROM
-// through FIC3. Every access completes without wait states. An access to an unknown
+// This module gives MSS software the PHY's EEPROM through FIC3, as APB registers on
+// a phy_eeprom driver. Every access completes without wait states. An access to an unknown
 // or read-only register returns pslverr. Offsets are in bytes:
 //
 //   0x00 CONTROL  write: bit 0 starts an operation, bit 1 selects a write;

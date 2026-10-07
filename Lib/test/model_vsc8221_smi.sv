@@ -1,19 +1,20 @@
 // model_vsc8221_smi.sv  (test)
 //
-// Bit-level model of the VSC8221's management interface and the EEPROM behind it,
-// as far as phy_eeprom uses them. It follows the IEEE 802.3 clause 22 frame (preamble
+// This module is a bit-level model of the VSC8221's management interface and the
+// EEPROM behind it, as far as phy_eeprom uses them. It follows the IEEE 802.3 clause 22 frame (preamble
 // of at least one 1, start 01, operation, 5-bit PHY address, 5-bit register address,
 // turn-around, 16 data bits), samples on the rising edge of mdc and drives read data
 // after the rising edge. It does not answer other PHY addresses.
 //
-// Registers: 31 selects page 0 or 1 (any other value is counted in errors). On page 1,
-// register 21 is the EEPROM control register (bit 13 starts an access, bit 12 read, bit 11 ready,
-// bits 10:0 address) and register 22 the data register (15:8 read data, 7:0 write data). Other
-// registers are 16-bit storage. The model counts a fault in errors for any of these:
+// Register 31 selects page 0 or 1, and the model counts any other value in errors.
+// On page 1, register 21 is the EEPROM control register (bit 13 starts an access, bit 12
+// reads, bit 11 is ready, bits 10:0 are the address) and register 22 is the data register
+// (15:8 read data, 7:0 write data). Other registers are 16-bit storage. The model counts a fault in errors for any of these:
 //   - an access started while not ready, or before WriteRecoveryClocks after a write
 //   - register 21 written with bits 15:14 different from its previous value
 //   - an EEPROM access address outside the memory
-// ready is low for BusyClocks clocks after an access starts; never_ready holds it low.
+// The ready output is low for BusyClocks clocks after an access starts, and never_ready
+// holds it low.
 
 `timescale 1ns / 1ps
 

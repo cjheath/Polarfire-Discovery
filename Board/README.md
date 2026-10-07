@@ -1,39 +1,46 @@
 # Board: the PolarFire SoC Discovery Kit
 
-What the Discovery Kit (MPFS-DISCO-KIT, FPGA MPFS095T-1FCSG325E) has, which FPGA ball each part
-uses, and how that lines up with the four pins the AN5165 demo constrains. Every one of the 118
-user I/O balls has a net or is marked unconnected. The ball numbers are in `pins.csv`; the
-constraint files and the board's own demo design are in `constraints/` and `rtl/`. The portable
-interfaces and drivers they use are in `../Lib/`, and what applies to the chip itself is in
-`../PolarFire/`.
+The PolarFire SoC Discovery Kit connects a number of devices and interfaces to the chip. This
+directory contains documentation that describes those devices, their pin connections to the chip,
+and code to help you write applications that use them.
+
+The kit (MPFS-DISCO-KIT) carries the FPGA MPFS095T-1FCSG325E. Every one of its 118 user I/O balls
+either connects to a named net or is marked unconnected. The per-ball data is listed in `pins.csv`.
+The `constraints/` directory contains the pin constraint files, and the `rtl/` directory contains the
+board's own demo design. The `tools/` directory contains scripts that build `pins.csv` from
+Microchip's documents (see section 7).
+
+The devices supported by these files are specific to this board, but they make use of generic
+interfaces defined in `../Lib`, mapping those to the chip's own hardware resources as provided in
+`../PolarFire`.
 
 ## How to read this
 
-Each fact carries a tag that says where it came from.
+The following tags indicate where each fact is derived from:
 
-- **[UG]** the Discovery Kit user guide, DS50003630E (July 2025), by table or section.
-- **[SCH]** the board schematic, file `PolarFire_SoC_Discovery_Kit_Rev1_SCH_REV0P1_072623_01.pdf`
-  (dated 26 July 2023), by sheet number.
-- **[AN]** the AN5165 files in `../../mpfs_an5165_v2024p1_df` (Libero scripts and
-  the pin file `io_constraints.pdc`).
-- **[std]** a name from the Raspberry Pi, mikroBUS or Raspberry Pi camera
-  connector standard. The guide gives only ball numbers for those connectors, so
-  the names are my own knowledge. Where the schematic has the same signal names I
-  checked them; where it does not, treat the name as unverified.
-- **[draw]** a net name read by eye from the rendered schematic drawing, kept in
-  [`schematic_nets.csv`](schematic_nets.csv). The schematic's text does not link
-  a ball to its net, only the picture does. The build checks every [draw] entry
-  against the guide's tables, and they agree for all the balls both name.
+- from the Discovery Kit user guide (DS50003630E, July 2025), tag **[UG]**. The tag is followed by a
+  table or section number.
+- from the board schematic (`PolarFire_SoC_Discovery_Kit_Rev1_SCH_REV0P1_072623_01.pdf`, dated
+  26 July 2023), tag **[SCH]**. The tag is followed by a sheet number.
+- from the AN5165 design files (the Libero scripts and the pin file `io_constraints.pdc`), tag
+  **[AN]**.
+- from the Raspberry Pi, mikroBUS or Raspberry Pi camera connector standard, tag **[std]**. The
+  guide gives only ball numbers for those connectors, so the names come from my own knowledge.
+  Where the schematic uses the same signal names I checked them. Treat the others as unverified.
+- from a net name I read by eye from the rendered schematic drawing, tag **[draw]**. Those names
+  are kept in [`schematic_nets.csv`](schematic_nets.csv). The schematic's text does not link a ball
+  to its net, so only the picture shows it. Every [draw] entry is checked against the guide's
+  tables when `pins.csv` is built, and they agree for every ball that both name.
+- from the chip's manuals, tags **[TRM]**, **[DS]**, **[FUG]** and **[CUG]**. These manuals are
+  described in `../PolarFire/README.md`.
 
-- **[TRM]**, **[DS]**, **[FUG]** and **[CUG]** are the chip's manuals; `../PolarFire/README.md` lists them.
+The download location of each source is given in the References section at the end.
 
-Both documents are in `../../Documents`. The silkscreen in [UG] page 14 says
-"MPFS-DISCO-KIT REV 2", while the schematic file name says Rev1 (REV0P1), and the document number is DVP-100-000578-002 on the schematic but DVP-102-000578-002 on the silkscreen, so the schematic may not match the newest board revision. Nothing found so far
-contradicts the guide's tables, but it is a reason to check anything surprising
-against the real board.
-
-The per-ball data is in [`pins.csv`](pins.csv), built by the scripts in `tools/`
-(see section 7).
+The schematic may not match the newest board revision. The silkscreen (UG page 14) says
+"MPFS-DISCO-KIT REV 2", but the schematic file name says Rev1 (REV0P1), and the document number is
+DVP-100-000578-002 on the schematic and DVP-102-000578-002 on the silkscreen. The schematic agrees
+with the guide's tables wherever they overlap, but you should check anything surprising against the
+real board.
 
 ## 1. The board at a glance
 
@@ -57,14 +64,13 @@ The per-ball data is in [`pins.csv`](pins.csv), built by the scripts in `tools/`
 | Configuration EEPROM | U5 AT24CM01 (I2C address `1010000`) on the PHY sheet | the PHY only; no FPGA ball reaches it | | no |
 | Power | USB-C J4 or 5 V jack J7; regulators; test points | | | n/a |
 
-No SPI flash chip appears in the guide or the schematic. The only extra memory
-is the I2C EEPROM U5 next to the Ethernet PHY [SCH p6], which looks like PHY
-configuration storage, not user storage. The PolarFire SoC's own non-volatile
-memory is inside the chip (see its datasheet in `../Documents`).
+The I2C EEPROM U5 next to the Ethernet PHY [SCH p6] looks like storage for the PHY's configuration,
+not for user data. The PolarFire SoC also has non-volatile memory inside the chip
+(see `../PolarFire/README.md`).
 
 ## 2. Power, jumpers and I/O banks
 
-**Jumpers** [UG Table 2-1]:
+The board has four jumpers [UG Table 2-1]:
 
 | Jumper | Selects | Pins closed | Default |
 |---|---|---|---|
@@ -73,13 +79,12 @@ memory is inside the chip (see its datasheet in `../Documents`).
 | J47 | power source | 1-2 closed: USB-C J4; open: 5 V jack J7 | 1-2 closed |
 | J49 | 7-segment display supply | 1-2: 3.3 V; 2-3: 5 V | 2-3 (5 V) |
 
-If you set VDDI1_5 to 2.5 V, VDDAUX1 must also be 2.5 V (J46 to 2-3) [UG].
-Ethernet (bank 5) and the camera port need 2.5 V, but the default is 3.3 V, so
-using either means moving J45 and J46, which in turn makes the Raspberry Pi
-header and mikroBUS 2.5 V signals. They cannot all be used at their native
-voltage at the same time.
+If you set VDDI1_5 to 2.5 V, you must also set VDDAUX1 to 2.5 V (J46 to 2-3) [UG]. Ethernet
+(bank 5) and the camera port need 2.5 V, but the default is 3.3 V. To use either, you move J45 and
+J46, and that also makes the Raspberry Pi header and mikroBUS signals 2.5 V. You cannot use Ethernet,
+the camera port, the Raspberry Pi header and mikroBUS at their native voltage at the same time.
 
-**I/O banks** [UG Table 2-4]:
+The I/O banks divide like this [UG Table 2-4]:
 
 | Bank | Used for | Rail | Voltage |
 |---|---|---|---|
@@ -91,36 +96,35 @@ voltage at the same time.
 | 5 (MSS SGMII) | Ethernet SGMII, 125 MHz MSS reference clock | VDDI1_5 | 2.5 or 3.3 V |
 | 6 (MSS DDR) | DDR4 | 1P2V_DDR4 | 1.2 V |
 
-**Rails** [UG Tables 1-3, 2-5]: 5P0V, 3P3V, 2P5V, 1P8V, VDD and VDDA at 1 V,
-1P2V_DDR4 and 0P6V_VREF_DDR4, plus 3P3V_FT and 1P8V_FT for the FTDI chip. Power
-comes from USB-C 5 V 3 A or the 5 V jack; the guide recommends a laptop or PC
-USB port, not a docking station. Three power LEDs show 5P0V, VDD and 1P8V.
+The board uses these rails [UG Tables 1-3, 2-5]: 5P0V, 3P3V, 2P5V, 1P8V, VDD and VDDA at 1 V,
+1P2V_DDR4 and 0P6V_VREF_DDR4, plus 3P3V_FT and 1P8V_FT for the FTDI chip. Power comes from USB-C
+(5 V, 3 A) or the 5 V jack. The guide recommends a laptop or PC USB port, not a docking station.
+Three power LEDs show 5P0V, VDD and 1P8V.
 
 ## 3. Clocks and reset
 
-- The 50 MHz oscillator (X3, 10 ppm) feeds ball R18 (`HSIO56PB0`, a
-  clock-capable input), bank 0, 1.8 V [UG 3.9, SCH p7]. This is `REF_CLK_0` in
-  AN5165, and the reference of its PLL (`PLL_IN_FREQ_0:50`) [AN]. The guide does
-  not say what clock the fabric runs at. That depends on how a design configures
-  its PLL, so the question of 200 MHz or 250 MHz for AN5165 is not answered here
-  (see `../AN5165/DemoHardware.md` section 2).
-- The 125 MHz LVDS oscillator (X1, 10 ppm) feeds the MSS reference clock input
-  on bank 5, balls P5 and P4 [UG 3.10].
-- `DEVRST_n` (ball E8) is the chip's full-reset input, driven by a Microchip
-  MCP121T supervisor (U19) [UG 3.8, SCH p9].
-- The Ethernet PHY also provides a 125 MHz clock to the FPGA as `VSC_CLKOUT_125Mhz`
-  [SCH p7]; it enters on D21 (`GPIO11PB1`, a clock input) [draw, sheet 7].
+- The 50 MHz oscillator X3 (10 ppm) drives ball R18 (`HSIO56PB0`, a clock-capable input) on bank 0
+  at 1.8 V [UG 3.9, SCH p7]. AN5165 calls this pin `REF_CLK_0` and uses it as the reference of its
+  PLL (`PLL_IN_FREQ_0:50`) [AN]. The guide does not say what clock the fabric runs at, because that
+  depends on how a design configures its PLL. This page therefore does not settle whether AN5165
+  runs at 200 MHz or 250 MHz (see `../AN5165/DemoHardware.md` section 2).
+- The 125 MHz LVDS oscillator X1 (10 ppm) drives the MSS reference clock input on bank 5, balls P5
+  and P4 [UG 3.10].
+- `DEVRST_n` (ball E8) is the chip's full-reset input. A Microchip MCP121T supervisor (U19) drives
+  it [UG 3.8, SCH p9].
+- The Ethernet PHY also sends a 125 MHz clock to the FPGA as `VSC_CLKOUT_125Mhz` [SCH p7]. It
+  arrives on D21 (`GPIO11PB1`, a clock input) [draw, sheet 7].
 
 ## 4. The hardware blocks and their pins
 
-Ball numbers come from [UG Appendix B]; function names from [SCH p4 and p7].
-Names for the Raspberry Pi, mikroBUS and camera connectors are [std].
+The ball numbers come from [UG Appendix B] and the function names from [SCH p4 and p7]. The
+Raspberry Pi, mikroBUS and camera connector names are [std].
 
 ### 4.1 User LEDs
 
-Eight active-high LEDs, LED1 to LED7 on bank 0 (1.8 V) and LED8 on MSS bank 2
-(3.3 V) [UG 3.5, Table 7-3]. Each ball drives a transistor through 2 k (U14, U83,
-U86, U87, sheet 8) [draw].
+The board has eight active-high LEDs. LED1 to LED7 sit on bank 0 (1.8 V) and LED8 on MSS bank 2
+(3.3 V) [UG 3.5, Table 7-3]. Each ball drives a transistor through 2 k (U14, U83, U86 and U87,
+sheet 8) [draw].
 
 | LED | Ball | Function | Bank |
 |---|---|---|---|
@@ -140,13 +144,15 @@ U86, U87, sheet 8) [draw].
 | SW1 | T19 | HSIO54NB0 | switch_i |
 | SW2 | U18 | HSIO57NB0 |  |
 
-Switch 1 on T19 is `switch_i` in AN5165 [AN]. The debounce logic in AN5165's
-`Debounce.v` turns it into the design's reset. Each button has a 10 k pull-up to
-1.8 V and a switch to ground, so a pressed button reads 0 [draw, sheet 8].
+Switch 1 on T19 is `switch_i` in AN5165 [AN], and AN5165's `Debounce.v` turns it into the design's
+reset. Each button has a 10 k pull-up to 1.8 V and a switch to ground, so a pressed button reads 0
+[draw, sheet 8].
 
 ### 4.3 DIP switch SW8
 
-Eight positions on bank 0 [UG Table 7-2]. The schematic notes "OFF = logic 1, ON = logic 0" [SCH p7], and the sheet carries eight 4.7 k resistors (R237 to R244), probably pull-ups for these inputs, so a switch that is on reads 0.
+The DIP switch has eight positions on bank 0 [UG Table 7-2]. The schematic notes "OFF = logic 1,
+ON = logic 0" [SCH p7], and the sheet carries eight 4.7 k resistors (R237 to R244), probably
+pull-ups for these inputs. A switch that is on therefore reads 0.
 
 | SW8 position | Ball | Function |
 |---|---|---|
@@ -161,10 +167,12 @@ Eight positions on bank 0 [UG Table 7-2]. The schematic notes "OFF = logic 1, ON
 
 ### 4.4 7-segment display connector J48
 
-A 10-pin header for a serial 8-digit display board; the guide lists the balls by
-connector pin only. The display's supply is 3.3 or 5 V while these balls are 1.8 V bank 0 signals; the guide does not say whether the display board accepts 1.8 V logic. The nets are `SEG_DSP_IO1` to `IO8`, each passing through the level
-translator U6 (TXB0108PWR, 1.8 V to the display supply) [draw, sheet 7]. Pin 9 is VCCB (the display supply,
-J49) and pin 10 is ground [UG Table 7-7].
+J48 is a 10-pin header for a serial 8-digit display board, and the guide lists its balls by
+connector pin only. The display supply is 3.3 or 5 V, while the balls carry 1.8 V bank 0 signals,
+and the guide does not say whether the display board accepts 1.8 V logic. The nets are `SEG_DSP_IO1`
+to `SEG_DSP_IO8`, and each passes through the level translator U6 (TXB0108PWR, 1.8 V to the display
+supply) [draw, sheet 7]. Pin 9 is VCCB (the display supply, set by J49) and pin 10 is ground
+[UG Table 7-7].
 
 | J48 pin | Net | Ball | Function |
 |---|---|---|---|
@@ -179,10 +187,10 @@ J49) and pin 10 is ground [UG Table 7-7].
 
 ### 4.5 The Raspberry Pi 40-pin header J10
 
-Fixed-function pins (power, ground) are not listed. The seven pins on MSS bank 2
-(3.3 V) are `ID_SD`, `ID_SC`, SPI (`MOSI`, `MISO`, `SCLK`, `CE0`) and `CE1`; the
-other 21 are on bank 1 [UG 3.4.1]. The names match the schematic's 28 header
-nets (26 GPIOs and the ID pair) exactly.
+The table omits the fixed-function pins (power and ground). Seven of the signals are on MSS bank 2
+(3.3 V): `ID_SD`, `ID_SC`, the SPI pins (`MOSI`, `MISO`, `SCLK`, `CE0`) and `CE1`. The other 21 are
+on bank 1 [UG 3.4.1]. The names match the schematic's 28 header nets (26 GPIOs and the ID pair)
+exactly.
 
 | J10 pin | Signal | Ball | Function | Bank |
 |---|---|---|---|---|
@@ -217,9 +225,9 @@ nets (26 GPIOs and the ID pair) exactly.
 
 ### 4.6 mikroBUS J5 and J6
 
-Bank 1, supply 3.3 V on J5 pin 7 and 5 V on J6 pin 7 [UG Table 7-4]. The
-signal names are the mikroBUS standard; the schematic's `MBUS_*` nets (12)
-agree with them in number.
+Both sockets use bank 1. Pin 7 of J5 carries 3.3 V and pin 7 of J6 carries 5 V [UG Table 7-4]. The
+signal names are the mikroBUS standard, and the schematic's twelve `MBUS_*` nets match them in
+number.
 
 | Socket pin | Signal | Ball | Function |
 |---|---|---|---|
@@ -238,14 +246,13 @@ agree with them in number.
 
 ### 4.7 MIPI camera connector J11
 
-Differential data and clock pairs on bank 1 (B11/C11, A10/B10, B12/A12), and four
-single-ended control balls on bank 0 (Y14, Y17, T21, T20) [UG Table 7-5]. The
-schematic's net names are `GPIO_MIPI_RX_N0/P0`, `N1/P1`, `CKN/CKP` and
-`CAM_I2C_SCL`, `CAM_I2C_SDA`, `CAM_GPIO`, `CAM_EN` [SCH p7]. The four bank 0
-control balls reach the connector through two level translators that convert
-1.8 V to 3.3 V: U79 (TXS0102) for the I2C pair and U29 (TXB0102) for `CAM_EN` and
-`CAM_GPIO` [draw, sheets 7 and 8]. The pin numbers agree with the standard Raspberry
-Pi camera connector order.
+The connector has differential data and clock pairs on bank 1 (B11/C11, A10/B10, B12/A12) and four
+single-ended control balls on bank 0 (Y14, Y17, T21, T20) [UG Table 7-5]. The schematic names the
+nets `GPIO_MIPI_RX_N0/P0`, `N1/P1`, `CKN/CKP`, `CAM_I2C_SCL`, `CAM_I2C_SDA`, `CAM_GPIO` and `CAM_EN`
+[SCH p7]. The four bank 0 control balls reach the connector through two level translators that
+convert 1.8 V to 3.3 V: U79 (TXS0102) for the I2C pair and U29 (TXB0102) for `CAM_EN` and
+`CAM_GPIO` [draw, sheets 7 and 8]. The pin numbers agree with the standard Raspberry Pi camera
+connector order.
 
 | J11 pin | Signal | Ball | Function | Bank |
 |---|---|---|---|---|
@@ -262,11 +269,12 @@ Pi camera connector order.
 
 ### 4.8 microSD J17
 
-MSS bank 4 (1.8 V) through the NVT4857UKAZ level translator U85 [SCH p4]. The
-signal names are printed on the connector symbol in the schematic. Putting the guide's ball table together with those names gives `MSSIO0` as clock, `MSSIO1` as command, `MSSIO2` to `MSSIO5` as data 0 to 3 and `MSSIO6` as card detect. Two of the seven further
-bank 4 balls carry nets: `SD_LT_POW` on L7 (`MSSIO8`), which joins U85's `CLK_FB`
-input through the 0 ohm resistor R695, and `SD_LT_SEL` on K7 (`MSSIO9`), which goes
-to U85's `SEL`. The other five (H2, H1, K4, K5, J1) end in wire stubs with no net
+The microSD socket connects to MSS bank 4 (1.8 V) through the NVT4857UKAZ level translator U85
+[SCH p4]. The schematic prints the signal names on the connector symbol. Combined with the guide's
+ball table, they give `MSSIO0` as clock, `MSSIO1` as command, `MSSIO2` to `MSSIO5` as data 0 to 3
+and `MSSIO6` as card detect. Two of the seven remaining bank 4 balls carry nets. `SD_LT_POW` on L7
+(`MSSIO8`) joins U85's `CLK_FB` input through the 0 ohm resistor R695, and `SD_LT_SEL` on K7
+(`MSSIO9`) goes to U85's `SEL`. The other five (H2, H1, K4, K5, J1) end in wire stubs with no net
 [draw, sheet 4].
 
 | J17 pin | Signal | Ball | Function |
@@ -281,9 +289,9 @@ to U85's `SEL`. The other five (H2, H1, K4, K5, J1) end in wire stubs with no ne
 
 ### 4.9 Ethernet (VSC8221, RJ45 J3)
 
-SGMII data runs on the dedicated MSS bank 5 pins [UG 3.3], not user I/O, so
-those balls are not in this table. The PHY's seven management signals go to bank 1
-(VDDI1_5) balls [draw, sheets 6 and 7]. The schematic gives the PHY address as `01011`.
+The SGMII data uses the dedicated MSS bank 5 pins [UG 3.3], which are not user I/O, so this table
+omits them. The PHY's seven management signals go to bank 1 (VDDI1_5) balls [draw, sheets 6 and 7].
+The schematic gives the PHY address as `01011`.
 
 | Net | Ball | Function | PHY pin |
 |---|---|---|---|
@@ -295,42 +303,40 @@ those balls are not in this table. The PHY's seven management signals go to bank
 | VSC_RXLOS_SIGDET0 | A17 | GPIO1PB1 | B1 |
 | VSC_CLKOUT_125Mhz | D21 | GPIO11PB1 | A1 |
 
-`VSC_CLKOUT_125Mhz` is the PHY's output, on a clock-capable input ball. The PHY's
-mode straps (`CMODE0` to `CMODE3`) are set by resistors on the board, and the
-schematic's own table gives their values [draw, sheet 6]: `CMODE2` = `1111`, which the
-VSC8221 datasheet (Table 29) decodes as SGMII to copper with the 625 MHz `SCLK`
-disabled; `CMODE3` advertises 10/100/1000BASE-T, half and full duplex. So the board is
-set up for 10, 100 and 1000 Mbit/s over the RJ45 [UG, the feature list and 3.3]. The MSS
-Ethernet controller supports full and half duplex at 10 and 100 Mbit/s and full duplex
-at 1 Gbit/s over SGMII [TRM 3.12.2]. 1 Gbit/s is the ceiling of this hardware; what
-you get in practice depends on the software and DMA, which I have not measured.
+`VSC_CLKOUT_125Mhz` is an output of the PHY and arrives on a clock-capable input ball. Resistors on
+the board set the PHY's mode straps (`CMODE0` to `CMODE3`), and the schematic's own table lists
+their values [draw, sheet 6]. `CMODE2` is `1111`, which Table 29 of the VSC8221 datasheet decodes
+as SGMII to copper with the 625 MHz `SCLK` disabled. `CMODE3` advertises 10/100/1000BASE-T, half
+and full duplex. The board is therefore set up for 10, 100 and 1000 Mbit/s over the RJ45 [UG, the
+feature list and 3.3]. The MSS Ethernet controller supports full and half duplex at 10 and
+100 Mbit/s and full duplex at 1 Gbit/s over SGMII [TRM 3.12.2]. So 1 Gbit/s is the ceiling of this
+hardware. The throughput you get in practice depends on the software and DMA.
 
-The EEPROM U5 (AT24CM01) on the same sheet is wired only to the PHY's `EECLK` and
-`EEDAT` pins (F9, G9) and to pull-ups: its nets (`VSC_EEP_SCLK`, `VSC_EEP_SDAT`,
-`I2C_WP#`) appear on sheet 6 alone, so no FPGA ball can reach it directly.
-The PHY does pass accesses through [VSC8221 datasheet VMDS-10106 rev 4.1, section 19,
-in `../Documents/VSC8221_VMDS-10106.pdf`]. After start-up, in IEEE mode, you read
-or write the EEPROM one byte at a time over MDC/MDIO with extended registers 21E
-(address, read/write, start and ready bits) and 22E (data). Three limits:
-register 21E has an 11-bit address, so you reach only the first 2 KB (the AT24CM01
-holds 128 KB); the PHY reads its own configuration from the EEPROM at reset
-(looking for the header `0xBDBD`), so a bad write can change how the PHY starts;
-and you must wait 10 ms after each write. I have not tried any of this on the board.
+The EEPROM U5 (AT24CM01) on the same sheet connects only to the PHY's `EECLK` and `EEDAT` pins
+(F9, G9) and to pull-ups. Its nets (`VSC_EEP_SCLK`, `VSC_EEP_SDAT`, `I2C_WP#`) appear on sheet 6
+alone, so no FPGA ball can reach it directly. The PHY does pass accesses through [VSC8221 datasheet
+VMDS-10106 rev 4.1, section 19]. After start-up, in
+IEEE mode, you read or write the EEPROM one byte at a time over MDC/MDIO, using extended registers
+21E (address, read/write, start and ready bits) and 22E (data). Three limits apply. Register 21E has
+an 11-bit address, so you reach only the first 2 KB of the AT24CM01's 128 KB. The PHY reads its own
+configuration from the EEPROM at reset (it looks for the header `0xBDBD`), so a bad write can change
+how the PHY starts. You must also wait 10 ms after each write. None of this has been tried on the
+board.
 
 ### 4.10 DDR4
 
-U2 is a Micron MT40A512M16TB-062E:R, 1 GB, 16 bits wide, on MSS bank 6 at 1.2 V,
-with a 0.6 V reference/termination regulator [UG 3.1, Table 2-5]. Its signals
-are on dedicated MSS pins, not user I/O.
+U2 is a Micron MT40A512M16TB-062E:R: 1 GB, 16 bits wide, on MSS bank 6 at 1.2 V, with a 0.6 V
+reference and termination regulator [UG 3.1, Table 2-5]. Its signals use dedicated MSS pins, not
+user I/O.
 
 ### 4.11 USB, JTAG and UART
 
-The on-board FlashPro5 is an FTDI FT4232HL (U16): JTAG to bank 3 (3.3 V), and three
-UARTs. UART B and C go to MSS bank 2; UART D goes to bank 0 [UG 3.3]. AN5165 uses
-UART D: `RX` on W21 (`HSIO71NB0`) and `TX` on Y21 (`HSIO71PB0`) [AN]. The
-drawing shows the nets `FTDI_UART_D_TXD_B0` on W21 and `FTDI_UART_D_RXD_B0` on Y21
-(named for the FTDI side), through the level translator U3 [draw, sheets 7 and 10].
-UARTs B and C reach MSS bank 2 balls [draw, sheet 7]:
+The on-board FlashPro5 is an FTDI FT4232HL (U16). It provides JTAG to bank 3 (3.3 V) and three
+UARTs. UARTs B and C go to MSS bank 2, and UART D goes to bank 0 [UG 3.3]. AN5165 uses UART D, with
+`RX` on W21 (`HSIO71NB0`) and `TX` on Y21 (`HSIO71PB0`) [AN]. On the drawing, the net
+`FTDI_UART_D_TXD_B0` is on W21 and `FTDI_UART_D_RXD_B0` is on Y21 (both named for the FTDI side),
+through the level translator U3 [draw, sheets 7 and 10]. UARTs B and C reach MSS bank 2 balls
+[draw, sheet 7]:
 
 | FTDI pin | Net | Ball | Function |
 |---|---|---|---|
@@ -339,29 +345,29 @@ UARTs B and C reach MSS bank 2 balls [draw, sheet 7]:
 | CD0 | FTDI_UART_C_TXD | G2 | MSSIO15B2 (MMUART_4 receive) |
 | CD1 | FTDI_UART_C_RXD | H4 | MSSIO16B2 (MMUART_4 transmit) |
 
-The four channels of the FT4232HL are USB interfaces 1 to 4 (A to D, assumed to be in the
-usual order). A is the FPGA's JTAG, B and C are the MSS UARTs above, and D is the fabric
-UART. Interface 3 (C) printed a "Microchip MPFS-DISCO-KIT Test" / "DDR Memory Test"
-banner when the AN5165 design was loaded (`../ReverseEngineering.txt`); nothing found says
-what interface 2 (B) does. The AN5165 programming job (`../../mpfs_an5165_v2024p1_df`,
-read from its `header.xml`) programs only the fabric (erased first) and the sNVM; the eNVM
-is not part of the job and no SPI flash file is included, and its Libero flow has no MSS
-component. So loading it leaves the MSS boot software as it was. I did not find out how
-the MSS pins and clocks are configured, so I cannot say what loading a different job
-would do to them.
+USB interfaces 1 to 4 are the FT4232HL's channels A to D (I assume the usual order). Channel A is
+the FPGA's JTAG, B and C are the MSS UARTs in the table above, and D is the fabric UART. When the
+AN5165 design was loaded, interface 3 (C) printed a "Microchip MPFS-DISCO-KIT Test" / "DDR Memory
+Test" banner (`../AN5165/ReverseEngineering.txt`). Nothing in the sources says what interface 2 (B) does.
 
-The FTDI chip's channel A is JTAG. MMUART_2, `SPI_1` and `I2C_0` appear on the MSS
-bank 2 symbol as alternate functions, but no net is attached.
+The AN5165 programming job (read from its `header.xml` in the design files) programs
+only the fabric (erased first) and the sNVM. It does not touch the eNVM, and
+its Libero flow has no MSS component, so loading it leaves the MSS boot software as it was. The sources
+do not say how the MSS pins and clocks are configured, so what loading a different job would do
+to them is unknown.
+
+The schematic's bank 2 symbol also lists MMUART_2, `SPI_1` and `I2C_0` as alternate functions, but
+no net attaches to them.
 
 ### 4.12 Debug probe header J12
 
-Balls C20 and C21 (`GPIO4NB1/LPRB_B` and `GPIO4PB1/LPRB_A`, bank 1) go to pins 1
-and 2 of J12, a 2x2 header marked "NL" (not loaded). Pins 3 and 4 go to ground. The
-schematic asks for the pair to be routed differentially [draw, sheet 7].
+Balls C20 and C21 (`GPIO4NB1/LPRB_B` and `GPIO4PB1/LPRB_A`, bank 1) go to pins 1 and 2 of J12, a
+2x2 header marked "NL" (not loaded). Pins 3 and 4 go to ground. The schematic asks you to route the
+pair differentially [draw, sheet 7].
 
 ## 5. Correlation with the AN5165 pin file
 
-AN5165 constrains four pins [AN]; every one agrees with the guide and schematic.
+AN5165 constrains four pins [AN], and all four agree with the guide and the schematic.
 
 | AN5165 port | Ball | Schematic function | Board resource |
 |---|---|---|---|
@@ -370,37 +376,31 @@ AN5165 constrains four pins [AN]; every one agrees with the guide and schematic.
 | `TX` | Y21 | `HSIO71PB0` | FTDI UART D (FPGA transmit) |
 | `switch_i` | T19 | `HSIO54NB0` | push button SW1 |
 
-The other 114 user I/O balls are unused by AN5165.
+AN5165 does not use the other 114 user I/O balls.
 
-## 6. What is still unknown
+## 6. What is unknown
 
-Every user I/O ball is now accounted for: 101 carry a net and 17 are marked
-unconnected [draw]. What remains:
+Every user I/O ball is listed in `pins.csv`, showing what it is connected to or that it is
+unconnected. There are 101 balls connected and 17 unconnected [draw]. Several questions are open:
 
-- **The 17 unconnected balls** are A2, A3, B1, B5, C1, E2, E4, E5, E6, F3, G1, G5
-  (MSS bank 2) and H1, H2, J1, K4, K5 (MSS bank 4). A design can use them as
-  spare I/O, but nothing on this board listens to them.
-- **The dedicated pins** (DDR4, SGMII, transceivers, JTAG, `DEVRST_n`, the MSS reference
-  clock) are not user I/O, so they are not in the schematic's pin table. The
-  package pin assignment table (PPAT) for MPFS095T-FCSG325 would list them. The
-  table in `../Documents` is for FCVG484, a different package, so it cannot be used
-  here.
-- **Whether the schematic matches your board.** It is dated 26 July 2023 (sheet
-  REV 1.0) and the silkscreen says REV 2. The [draw] readings agree with every ball
-  in the guide's tables, which supports them, but the guide may be drawn from the
-  same revision.
-- **The Raspberry Pi header and mikroBUS names** are [std]; the drawing agrees with
-  them for every net it labels, but I did not check each ball-to-pin link on the
-  picture of sheet 8.
-- **Whether U5 is fitted and what it holds.** The PHY's strap settings (`CMODE`) come
-  from resistors; the datasheet explains how to decode them (sections 18 and 19).
-- **Whether the 17 unconnected balls reach a via, pad or header.** The schematic
-  gives them no net, and I have no PCB layout (Gerber or Altium) to look at.
-  Microchip's "board file" for the kit is a Libero file, not a layout. Without a net,
-  a designer rarely fans a ball out, but the only way to know is to look at the
-  board, or to ask Microchip for the layout.
-- **Level translators:** U6 (7-segment), U29 and U79 (camera), U3 (FTDI UART D) and
-  U85 (microSD) are identified. I did not look for others.
+- **The 17 unconnected balls** are A2, A3, B1, B5, C1, E2, E4, E5, E6, F3, G1, G5 (MSS bank 2) and
+  H1, H2, J1, K4, K5 (MSS bank 4). A design can use them as spare I/O, but nothing on this board
+  listens to them.
+- **The dedicated pins** (DDR4, SGMII, transceivers, JTAG, `DEVRST_n`, the MSS reference clock) are
+  not user I/O, so the schematic's pin table omits them. The package pin assignment table (PPAT)
+  for the MPFS095T-FCSG325 would list them. The table Microchip publishes for FCVG484 (document
+  5-22-12037) covers a different package, so you cannot use it here.
+- **Does the schematic match your board?** It is dated 26 July 2023 (sheet REV 1.0), and the
+  silkscreen says REV 2. The [draw] readings agree with every ball in the guide's tables, which
+  supports them, but the guide may come from the same revision.
+- **The Raspberry Pi header and mikroBUS names** are [std]. The drawing agrees with them for every
+  net it labels, but the ball-to-pin links on the picture of sheet 8 are unchecked.
+- **Whether U5 is fitted, and what it holds,** is unknown. Resistors set the PHY's strap settings
+  (`CMODE`), and the datasheet explains how to decode them (sections 18 and 19).
+- **Do the 17 unconnected balls reach a via, pad or header?** The schematic gives them no net, so
+  only the board itself, or the board's PCB layout, can show whether any of them reaches one.
+- **Level translators:** this document identifies U6 (7-segment), U29 and U79 (camera), U3 (FTDI
+  UART D) and U85 (microSD). The schematic may hold others that it does not list.
 
 ## 7. Files and regeneration
 
@@ -417,14 +417,32 @@ unconnected [draw]. What remains:
 | `tools/make_pdc.py` | writes the constraint files from `pins.csv` and checks the ownership mask against it |
 | `../tools/extract_pdf_text.py` | PDF to text (needs `pypdf`, and `cryptography` for the guide) |
 
-To rebuild `pins.csv`, from the repository root:
+To rebuild `pins.csv`, download the user guide, the schematic and the AN5165 design files (see
+References) into one folder, set `DOCS` to that folder, and run these commands from the repository root:
 
 ```
-.venv/bin/python tools/extract_pdf_text.py /tmp/discovery ../Documents/PolarFire_SoC_FPGA_Discovery_Kit_User_Guide.pdf ../Documents/PolarFire_SoC_Discovery_Kit_Rev1_SCH_REV0P1_072623_01.pdf
+.venv/bin/python tools/extract_pdf_text.py /tmp/discovery $DOCS/PolarFire_SoC_FPGA_Discovery_Kit_User_Guide.pdf $DOCS/PolarFire_SoC_Discovery_Kit_Rev1_SCH_REV0P1_072623_01.pdf
 .venv/bin/python Board/tools/schematic_balls.py /tmp/discovery/PolarFire_SoC_Discovery_Kit_Rev1_SCH_REV0P1_072623_01.txt /tmp/discovery/balls.csv
 .venv/bin/python Board/tools/guide_pins.py /tmp/discovery/PolarFire_SoC_FPGA_Discovery_Kit_User_Guide.txt /tmp/discovery/guide.csv
-.venv/bin/python Board/tools/build_pin_map.py /tmp/discovery/balls.csv /tmp/discovery/guide.csv ../mpfs_an5165_v2024p1_df/TCL_Scripts/src/src_constraints/io_constraints.pdc Board/schematic_nets.csv Board/pins.csv
+.venv/bin/python Board/tools/build_pin_map.py /tmp/discovery/balls.csv /tmp/discovery/guide.csv $DOCS/mpfs_an5165_v2024p1_df/TCL_Scripts/src/src_constraints/io_constraints.pdc Board/schematic_nets.csv Board/pins.csv
 ```
 
-The build checks that every ball the guide names exists in the schematic's table
-(all 83 do), and that no ball is claimed twice (none is). `make -C Board` lists the test targets.
+The build checks that every ball the guide names exists in the schematic's table (all 83 do) and
+that no ball is claimed twice (none is). `make -C Board` lists the test targets.
+
+## References
+
+Microchip publishes these documents at the following locations, which the tags above refer to.
+
+- Discovery Kit user guide (DS50003630E), tag **[UG]**: https://ww1.microchip.com/downloads/aemDocuments/documents/FPGA/ProductDocuments/UserGuides/PolarFire_SoC_FPGA_Discovery_Kit_User_Guide.pdf
+- Discovery Kit schematic (Rev 1, dated 26 July 2023), tag **[SCH]**: https://ww1.microchip.com/downloads/aemDocuments/documents/FPGA/ProductDocuments/ReferenceManuals/PolarFire_SoC_Discovery_Kit_Rev1_SCH_REV0P1_072623_01.pdf
+- AN5165 application note, with the design files (`mpfs_an5165_v2024p1_df.zip`), tag **[AN]**:
+  https://ww1.microchip.com/downloads/aemDocuments/documents/FPGA/ApplicationNotes/ApplicationNotes/PolarFire_SoC_FPGA_DSP_FIR_Filter_AN5165.pdf and https://ww1.microchip.com/downloads/aemDocuments/documents/FPGA/SOCDesignFiles/mpfs_an5165_v2024p1_df.zip
+- MSS Technical Reference Manual (DS60001702), tag **[TRM]**: https://ww1.microchip.com/downloads/aemDocuments/documents/FPGA/ProductDocuments/ReferenceManuals/PolarFire_SoC_FPGA_MSS_Technical_Reference_Manual_VC.pdf
+- PolarFire SoC datasheet (DS00004248), tag **[DS]**: https://ww1.microchip.com/downloads/aemDocuments/documents/FPGA/ProductDocuments/DataSheets/PolarFire-SoC-Datasheet-DS00004248.pdf
+- Fabric User Guide (DS60001725B), tag **[FUG]**: https://ww1.microchip.com/downloads/aemDocuments/documents/FPGA/ProductDocuments/UserGuides/PolarFire_PolarFire_SoC_FPGA_Fabric_User_Guide_VB.pdf
+- Clocking Resources User Guide (DS50003185M), tag **[CUG]**: https://ww1.microchip.com/downloads/aemDocuments/documents/FPGA/ProductDocuments/UserGuides/Microchip_PolarFire_FPGA_and_PolarFire_SoC_FPGA_Clocking_Resources_User_Guide_VB.pdf
+- VSC8221 datasheet (VMDS-10106): https://www.microchip.com/content/dam/mchp/documents/OTH/ProductDocuments/DataSheets/VMDS-10106.pdf
+- mikroBUS specification, for the **[std]** socket names: https://www.mikroe.com/mikrobus
+- Raspberry Pi header pin functions, for the **[std]** names (a third-party pinout table):
+  https://raspberry.tips/en/raspberry-pi-gpio-pinout

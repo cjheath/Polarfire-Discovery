@@ -1,6 +1,7 @@
 """AN5165 UART protocol, reverse-engineered from UART_IF.v.
 
-See ../ReverseEngineering.txt for the full derivation. Summary:
+AN5165/ReverseEngineering.txt gives the full derivation, and the exchange
+goes as follows:
 
     Connect (once):
       host -> 0x39 ("9")
@@ -10,11 +11,11 @@ See ../ReverseEngineering.txt for the full derivation. Summary:
       host -> 0x68 ("h")
       fpga -> 0x61 ("a")
       host -> 64 x int16 big-endian     (FIR coefficients: the unique half of
-                                          a symmetric 127-tap filter -- center
-                                          tap + 63 mirrored pairs, per
-                                          UART_IF.v's COEF_WADDR transition
-                                          firing on the 64th write, not the
-                                          63rd -- see ReverseEngineering.txt)
+                                          a symmetric 127-tap filter, which is
+                                          the center tap and 63 mirrored
+                                          pairs, because UART_IF.v's
+                                          COEF_WADDR transition fires on the
+                                          64th write, not the 63rd)
       fpga -> 0x72 ("r")
       host -> 1024 x int16 big-endian   (input signal samples)
       fpga -> 0x69 ("i")
@@ -24,10 +25,9 @@ See ../ReverseEngineering.txt for the full derivation. Summary:
 
 115200 baud, 8N1, no flow control.
 
-AN5165Link operates on any "conn" object exposing pyserial's minimal
-read(n)/write(data) interface, so it can run against a real serial.Serial
-(see open_serial()) or against an in-memory/pty test double (see
-mock_fpga.py) without any code changes.
+AN5165Link works with any "conn" object that has pyserial's read(n) and
+write(data) methods, so it runs unchanged against a real serial.Serial (see
+open_serial()) or a pty test double (see mock_fpga.py).
 """
 
 from __future__ import annotations
@@ -50,18 +50,18 @@ _SAMPLES_DONE = 0x69  # "i"
 
 
 class ProtocolError(Exception):
-    """Raised on any deviation from the expected AN5165 UART byte sequence."""
+    """Raised when the AN5165 UART byte sequence deviates from the expected one."""
 
 
 def open_serial(port: str, timeout: float = 2.0):
     """Open a real serial port configured the way AN5165 expects (115200 8N1).
 
-    port may be a plain device path (e.g. /dev/ttyACM0) or a pyftdi URL
-    (e.g. ftdi://0x1514:0x2008/1) to talk to the FTDI chip directly over
-    libusb, bypassing the OS serial driver. Interface numbers are 1-based;
-    try 1-4 to find which channel carries the UART.
+    port is a plain device path (e.g. /dev/ttyACM0) or a pyftdi URL (e.g.
+    ftdi://0x1514:0x2008/4), which talks to the FTDI chip directly over libusb
+    and bypasses the OS serial driver. Interface numbers are 1-based, so try
+    1 to 4 to find the channel that carries the UART.
     """
-    import serial  # imported lazily so mock-only usage needs no pyserial install
+    import serial  # imported here so mock-only usage needs no pyserial install
 
     if port.startswith("ftdi://"):
         import pyftdi.serialext  # noqa: F401  (registers the "ftdi" URL scheme)
@@ -90,10 +90,9 @@ class AN5165Link:
     def __init__(self, conn, log=None):
         """conn must support write(bytes) and read(n) -> bytes (pyserial-style).
 
-        log, if given, is called with a str message after each successful
-        step (byte written, ack received, block transferred) -- useful for
-        seeing exactly how far a real link got before a ProtocolError, since
-        the exception itself only reports the step that failed.
+        log, if given, is called with a str message after each successful step
+        (byte written, ack received, block transferred), which shows how far a
+        real link got before a ProtocolError reported the failed step.
         """
         self._conn = conn
         self._log = log or (lambda msg: None)
@@ -138,10 +137,11 @@ class AN5165Link:
     def run(self, coeffs: np.ndarray, samples: np.ndarray):
         """One filter+FFT pass (mirrors the GUI's "Start" icon).
 
-        coeffs must be N_COEFFS (64) int16 values -- the center tap plus one
-        mirrored half of a symmetric 127-tap filter, see dsp.py -- samples
-        must be 1024 int16 values. Returns (fir_out, fft_re, fft_im) as
-        int16 numpy arrays of length 1024, 256, 256 respectively.
+        coeffs must be N_COEFFS (64) int16 values, which are the center tap
+        and one mirrored half of a symmetric 127-tap filter (see dsp.py), and
+        samples must be 1024 int16 values. The method returns
+        (fir_out, fft_re, fft_im) as int16 numpy arrays of length 1024, 256
+        and 256.
         """
         coeffs = np.asarray(coeffs)
         samples = np.asarray(samples)

@@ -1,9 +1,8 @@
 // io_blocks_tb.sv  (test)
 //
-// Checks led_driver, dip_switch_reader and push_button_debouncer:
-// exact latencies, both polarities, reset, and glitches that
-// are shorter and longer than the debounce time. It stops with $fatal on the
-// first difference.
+// This test checks led_driver, dip_switch_reader and push_button_debouncer for
+// exact latencies, both polarities, reset, and glitches shorter and longer than the
+// debounce time. It stops with $fatal on the first difference.
 
 `timescale 1ns / 1ps
 

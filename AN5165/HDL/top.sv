@@ -1,16 +1,17 @@
 // top.sv  (testbench)
 //
-// Self-checking testbench for the DSP design. It plays the host: it talks
-// bit-serial to COREUART_C0 exactly as a PC does (AN5165/DemoHardware.md section 3) and
-// checks the answers.
+// This self-checking testbench plays the host for the DSP design. It talks
+// bit-serial to COREUART_C0 as a PC does (AN5165/DemoHardware.md section 3)
+// and checks the replies.
 //
-// Test script:
-//   1. A stray byte before the connect request must be ignored.
-//   2. Connect ('9' -> 'F').
-//   3. For every run listed in the stimulus file: a second '9' must be ignored
-//      (connect works once per reset), then 'h' -> 'a', 64 coefficient words,
-//      'r', 1024 sample words, 'i', and 1536 result words.
-//   4. Each result word is compared with the expected-results file.
+// The test script runs these steps:
+//   1. The board must ignore a stray byte before the connect request.
+//   2. The script connects ('9' -> 'F').
+//   3. For every run listed in the stimulus file, the board must ignore a
+//      second '9' (connect works once per reset). The script then sends 'h'
+//      and expects 'a', sends 64 coefficient words and expects 'r', sends
+//      1024 sample words and expects 'i', and receives 1536 result words.
+//   4. The script compares each result word with the expected-results file.
 //
 // Plusargs:
 //   +stimulus=<file>  64 coefficients then 1024 samples per run, one decimal
@@ -19,10 +20,10 @@
 //                     per line. A value outside the int16 range means "do not
 //                     check this word".
 //   +results=<file>   written with the 1536 words received per run.
-//   +runs=<n>         number of runs in the stimulus file (default 1).
+//   +runs=<n>         number of runs in the stimulus file, 1 by default.
 //
-// DSP_FLOW_TOP_MODULE selects the design under test (default
-// PFSOC_DSP_FLOW_TOP).
+// The DSP_FLOW_TOP_MODULE macro names the design under test, which defaults to
+// PFSOC_DSP_FLOW_TOP.
 
 `timescale 1ns / 1ps
 
@@ -37,9 +38,8 @@
 
 module testbench;
 
-  // Serial speed. The board uses BAUD_VAL 107 and fraction 4 (1736 clocks per
-  // bit); the simulation uses 16 clocks per bit so a run takes under a
-  // million clocks.
+  // The board uses BAUD_VAL 107 and fraction 4 (1736 clocks per bit), and the
+  // simulation uses 16 clocks per bit, so a run takes under a million clocks.
   parameter logic [12:0] BaudValue    = 13'd0;
   parameter logic [2:0]  BaudFraction = 3'd0;
   parameter bit          UartHoldingRegister = 1'b1;
@@ -86,7 +86,7 @@ module testbench;
   initial serial_to_board = 1'b1;
 
 `ifdef DEMO_TOP
-  // The complete design on its two serial pins, at ClockHz = 16 clocks per bit.
+  // The complete design on its two serial pins, with ClockHz at 16 clocks per bit.
   dsp_demo_top #(.ClockHz(16 * 115200), .BaudRate(115200)) u_dut (
     .clk_i    (clk),
     .rst_ni   (reset_n),
@@ -140,7 +140,7 @@ module testbench;
     repeat (count) @(posedge clk);
   endtask
 
-  // Send one byte, least significant bit first, with a start and a stop bit.
+  // Sends one byte, least significant bit first, between a start and a stop bit.
   task automatic send_byte(input logic [7:0] value);
     serial_to_board = 1'b0;
     wait_clocks(BitClocks);
@@ -152,13 +152,13 @@ module testbench;
     wait_clocks(BitClocks);
   endtask
 
-  // Send a 16-bit word, high byte first.
+  // Sends a 16-bit word, high byte first.
   task automatic send_word(input logic [15:0] value);
     send_byte(value[15:8]);
     send_byte(value[7:0]);
   endtask
 
-  // Receive one byte. Fails the test if no start bit appears in time.
+  // Receives one byte, and fails the test if no start bit appears in time.
   task automatic receive_byte(output logic [7:0] value, input int unsigned timeout_clocks);
     int unsigned waited;
     waited = 0;
@@ -193,7 +193,7 @@ module testbench;
     end
   endtask
 
-  // The board must stay silent for a while.
+  // Fails the test if the board sends anything within the given clocks.
   task automatic expect_silence(input int unsigned clocks, input string what);
     repeat (clocks) begin
       @(posedge clk);

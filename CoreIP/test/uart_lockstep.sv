@@ -5,9 +5,9 @@
 // run_core_tests.py) with the same random serial frames, glitches, read and
 // write strobes and data, and compares every output on every clock.
 //
-// Parameters HoldingRegister and Latency (applied to RxClearClocks and
-// TxAcceptClocks) are set with -G by the driver. Plusargs: +seed=<n>
-// +cycles=<n>
+// The driver sets the parameters HoldingRegister and Latency (applied to
+// RxClearClocks and TxAcceptClocks) with -G. The plusargs are +seed=<n> and
+// +cycles=<n>.
 
 `timescale 1ns / 1ps
 

@@ -1,6 +1,6 @@
 // rpi_header_pkg.sv
 //
-// The Raspberry Pi 40-pin header, by BCM GPIO number. The names are each GPIO's
+// This package names the pins of the Raspberry Pi 40-pin header by BCM GPIO number. The names are each GPIO's
 // alternate function in its usual role: GPIO0 and GPIO1 are the HAT identification
 // EEPROM's I2C bus, GPIO2 and GPIO3 are I2C bus 1, GPIO7 to GPIO11 are SPI bus 0,
 // GPIO14 and GPIO15 are UART0, and GPIO16 to GPIO21 are SPI bus 1 (the auxiliary SPI).

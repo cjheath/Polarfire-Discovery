@@ -5,19 +5,17 @@ FIR filter followed by a 256-point FFT on a PolarFire SoC Discovery Kit) in
 enough detail that you can write a new application, a Verilog replacement or a
 standalone simulator without reading the Python in this repository.
 
-Each fact carries a tag that says how you know it:
+The following tags indicate how each fact is known:
 
-- **[RTL]** You can read it in the Verilog or Libero TCL that ships with the
-  app note.
-- **[HW]** It was measured on a real board, usually bit for bit.
-- **[IP]** It comes from a CoreFIR_PF or CoreFFT user guide, and is inferred
-  where it says so.
+- readable in the Verilog or Libero TCL that ships with the app note, tag **[RTL]**.
+- measured on a real board, usually bit for bit, tag **[HW]**.
+- taken from a CoreFIR_PF or CoreFFT user guide (and inferred where the text says so), tag **[IP]**.
 
-The two IP cores are encrypted, so everything about their arithmetic is [HW].
-`../CoreIP/model/corefft.py` and `driver/an5165/dsp.py` implement what this page states, and
-`../CoreIP/test/data/` and `driver/tests/data/` hold the vectors that prove it. `HDL/` holds a
-SystemVerilog rewrite of the control logic, which is tested against these same Python models and
-against simulation models of the closed cores (`../CoreIP/model/`), and `../CoreIP/` holds
+Both IP cores are encrypted, so every fact about their arithmetic carries the tag [HW]. The Python
+models `../CoreIP/model/corefft.py` and `driver/an5165/dsp.py` implement what this page states, and
+the vectors in `../CoreIP/test/data/` and `driver/tests/data/` prove it. The folder `HDL/` holds a
+SystemVerilog rewrite of the control logic, which is tested against those same Python models and
+against simulation models of the closed cores (`../CoreIP/model/`). The folder `../CoreIP/` holds
 synthesizable SystemVerilog versions of the UART, FIR and FFT cores.
 
 ## 1. What the design does
@@ -46,8 +44,8 @@ samples, runs one 256-point FFT on part of the filtered stream, and sends back
 the 1024 filtered samples, then 256 real FFT values, then 256 imaginary FFT
 values. Everything is 16-bit two's-complement integers with no binary point.
 
-Device: MPFS095T-1FCSG325I on the PolarFire SoC Discovery Kit. Libero SoC
-2024.1. The top module is `top`, which wraps `PFSOC_DSP_FLOW_TOP`. [RTL]
+The Libero scripts target the MPFS095T-1FCSG325I (the Discovery Kit carries the -1FCSG325E) and build
+with Libero SoC 2024.1. The top module is `top`, which wraps `PFSOC_DSP_FLOW_TOP`. [RTL]
 
 ## 2. Clocks, reset and pins
 
@@ -60,39 +58,36 @@ Device: MPFS095T-1FCSG325I on the PolarFire SoC Discovery Kit. Libero SoC
 | UART RX / TX pins | W21 / Y21 | [RTL] `io_constraints.pdc` |
 | Reset switch | pin T19, `switch_i` | [RTL] `io_constraints.pdc` |
 
-The UART divisor is consistent with a 200 MHz fabric clock, if the divider
-formula below is right (I wrote it from memory, not from the COREUART
-datasheet). `top.tcl` ties
-`BAUD_VAL` to 107 and `BAUD_VAL_FRACTION` to 4. With COREUART's fractional
-divider that is 107 + 1 + 4/8 = 108.5, and 200 MHz / (16 x 108.5) is 115207
-baud. A 250 MHz clock would need a divisor near 135.7. [RTL]
+The UART divisor is consistent with a 200 MHz fabric clock, provided that the divider formula below is
+right. The formula comes from memory, not from the COREUART datasheet. `top.tcl` ties `BAUD_VAL` to
+107 and `BAUD_VAL_FRACTION` to 4. With the fractional divider of COREUART that gives
+107 + 1 + 4/8 = 108.5, and 200 MHz / (16 x 108.5) is 115207 baud. A 250 MHz clock would need a divisor
+near 135.7. [RTL]
 
-Two other files in the app note disagree about the rate. The simulation
-testbench (`src_stimulus/top.v`, dated May 2023) uses a 4 ns clock and a 32 ns
-slow clock, which is 250 MHz and 31.25 MHz, the same 8:1 ratio as 200 and 25.
-The PLL configuration (`PF_CCC_C0.tcl`, October 2023) and the programming job
-(March 2024) are later and give 200 MHz. The constraint script derives its
-timing from the PLL configuration and adds no clock constraint of its own, and
-the PLL's divider fields (`DIV` 4 and 41) do not reproduce both declared
-outputs by any formula I tried, so the PLL's own arithmetic is not checked.
+The files of the app note disagree about the rate. The simulation testbench (`src_stimulus/top.v`,
+dated May 2023) uses a 4 ns clock and a 32 ns slow clock, which is 250 MHz and 31.25 MHz, the same
+8:1 ratio as 200 and 25. The PLL configuration (`PF_CCC_C0.tcl`, October 2023) and the programming job
+(March 2024) are later and give 200 MHz. The constraint script derives its timing from the PLL
+configuration and adds no clock constraint of its own. The `DIV` fields of the PLL (4 and 41) give
+both declared outputs under none of the divider formulas tried, so the arithmetic of the PLL is
+unchecked.
 
 The FIR takes one sample per `CLK`, so the hardware's own sample interval is
 one fabric clock (5 ns at 200 MHz). The sampling frequency you type into a
 host GUI is only a label for designing filters and drawing axes; the board
 never sees it.
 
-Reset: `CORERESET_PF_C0` releases the fabric once the PLL locks and device
-initialisation finishes. The switch on `switch_i` goes through `Debounce` (a
-2-flop synchroniser and a counter that needs the input to hold still for 4096
-clocks), which produces a two-clock pulse that is inverted into `EXT_RST_N`.
-Pressing that switch resets the whole DSP design, including the UART state
-machine. [RTL]
+Two things reset the design. `CORERESET_PF_C0` releases the fabric once the PLL locks and device
+initialisation finishes, and the switch on `switch_i` resets it again. The switch signal goes through
+`Debounce` (a 2-flop synchroniser and a counter that needs the input to hold still for 4096 clocks),
+which produces a two-clock pulse that is inverted into `EXT_RST_N`. That pulse resets the whole DSP
+design, including the UART state machine. [RTL]
 
 ## 3. The wire protocol
 
-One connection, then any number of runs. Words are 16-bit two's complement,
-**big-endian** (high byte first). There are no lengths, checksums or timeouts;
-the byte counts below are the only framing. [RTL] [HW]
+The protocol is one connection followed by any number of runs. Each word is 16-bit two's complement
+and **big-endian** (high byte first). The protocol has no lengths, checksums or timeouts, and the byte
+counts below are the only framing. [RTL] [HW]
 
 | Step | Direction | Bytes |
 |---|---|---|
@@ -108,39 +103,33 @@ the byte counts below are the only framing. [RTL] [HW]
 
 After the 3072 result bytes the board waits for the next `h`.
 
-Behaviours you need to know:
+A client needs to know six behaviours:
 
-- **Connect works once per reset.** After it succeeds the state machine only
-  listens for `h`. A second `9` is ignored and gets no reply, so a client that
-  always connects first times out until you reset the board. An `h` still
-  works, and the board answers `a`. [RTL: `UART_IF.v` states `UART_HS_0` and
-  `UART_IC`] [HW]
-- **Wrong bytes at a handshake are consumed and ignored.** Any byte that is not
-  the expected one is read and discarded, and the state machine stays put.
-  [RTL]
-- **A half-finished run stays half-finished.** If you stop after `h` the board
-  keeps waiting for coefficients, and your next `h` becomes coefficient data.
-  Finish the run (send the remaining bytes and read the results) to resync.
-  [HW]
-- **Counts.** The coefficient counter starts at 0xFF and pre-increments, and
-  its end test (`== 0x3E`) reads the old value, so the state machine moves on
-  after the 64th word, not the 63rd. The sample counter starts at 0x7FF and
-  ends the same way after the 1024th word. [RTL] [HW]
-- **Result order.** The read address runs 0x000 to 0x5FF. 0x000 to 0x3FF reads
-  `PF_FIR_OUT_BUF`, address bit 10 with bit 8 clear reads `PF_FFT_RE_BUF`
-  (low 8 bits as the index), and bit 10 with bit 8 set reads `PF_FFT_IM_BUF`.
-  [RTL]
-- **Timing.** The fabric work takes about 1100 clocks (5.5 µs). Transfers
-  dominate: roughly 5.3 kB at 11.5 kB/s is about 0.46 s per run. [RTL]
+- **Connect works once per reset.** After it succeeds, the state machine only listens for `h`. It
+  ignores a second `9` and sends no reply, so a client that always connects first times out until you
+  reset the board. An `h` still works, and the board answers `a`. [RTL: `UART_IF.v` states
+  `UART_HS_0` and `UART_IC`] [HW]
+- **The board consumes and ignores wrong bytes at a handshake.** It reads and discards any byte that
+  is not the expected one, and the state machine stays put. [RTL]
+- **A half-finished run stays half-finished.** If you stop after `h`, the board keeps waiting for
+  coefficients, and your next `h` becomes coefficient data. You finish the run (send the remaining
+  bytes and read the results) to resync. [HW]
+- **The counts end one word late.** The coefficient counter starts at 0xFF and pre-increments, and its
+  end test (`== 0x3E`) reads the old value, so the state machine moves on after the 64th word, not the
+  63rd. The sample counter starts at 0x7FF and ends the same way after the 1024th word. [RTL] [HW]
+- **The read address sets the result order.** The address runs 0x000 to 0x5FF. Addresses 0x000 to
+  0x3FF read `PF_FIR_OUT_BUF`, address bit 10 with bit 8 clear reads `PF_FFT_RE_BUF` (low 8 bits as the
+  index), and bit 10 with bit 8 set reads `PF_FFT_IM_BUF`. [RTL]
+- **Transfers dominate the timing.** The fabric work takes about 1100 clocks (5.5 µs), and roughly
+  5.3 kB at 11.5 kB/s takes about 0.46 s per run. [RTL]
 
-`UART_IF` drives COREUART's parallel interface: it reads a received byte when
-`RXRDY` is high and pulses `OEN` low, and it sends a byte by putting it on
-`DATA_OUT` when `TXRDY` is high and pulsing `WEN` low. A replacement only has
-to honour the byte stream above.
+`UART_IF` drives the parallel interface of COREUART: it reads a received byte when `RXRDY` is high and
+pulses `OEN` low, and it sends a byte by putting it on `DATA_OUT` when `TXRDY` is high and pulsing
+`WEN` low. A replacement only has to honour the byte stream above.
 
 ## 4. Memories
 
-All five are `PF_TPSRAM` simple dual-port RAMs, 16 bits wide, one clock, with
+Each of the five buffers is a `PF_TPSRAM` simple dual-port RAM, 16 bits wide, with one clock and
 registered read data (one clock of read latency). [RTL]
 
 | Instance | Depth | Written by | Read by |
@@ -153,8 +142,8 @@ registered read data (one clock of read latency). [RTL]
 
 ## 5. The sequencer (`FILTER_CONTROL_FSM.v`)
 
-It starts when `UART_IF` raises `SEL`, which happens when the 1024th sample is
-written, and it runs these phases. [RTL]
+The sequencer starts when `UART_IF` raises `SEL`, which happens when the 1024th sample is written, and
+it runs four phases. [RTL]
 
 1. **Coefficients.** `COEF_RADDR` counts 63 down to 0 with `COEF_RD_ENABLE`
    high. `COEF_I_VALID` follows `COEF_RD_ENABLE` one clock later. Then
@@ -182,19 +171,18 @@ only stores the first frame's output. You can ignore later frames. [HW]
 
 ## 6. COREFIR_PF: the filter
 
-Configuration: 127 taps, symmetric coefficients, 16-bit signed data and
-coefficients, 48-bit `FIRO`, `CFG_ARCH` 1. [RTL] (`COREFIR_PF_C0.tcl`;
-generated with CoreFIR_PF 3.0.121.)
+The configuration is 127 taps, symmetric coefficients, 16-bit signed data and coefficients, a 48-bit
+`FIRO` and `CFG_ARCH` 1. [RTL] (`COREFIR_PF_C0.tcl`, generated with CoreFIR_PF 3.0.121.)
 
-**Arithmetic.** With `h[t]`, `t` = 0 to 126, the 127 taps and `x[j]` the sample
-stream, the full-precision output for output index `m` is
+The arithmetic is as follows. Let `h[t]`, `t` = 0 to 126, be the 127 taps, and `x[j]` the sample
+stream. The full-precision output for output index `m` is
 
 ```
 S[m] = sum over t of  h[t] * x[m - 47 - t]        (up to 39 bits)
 fir_out[m] = bits 29..14 of S[m], as a 16-bit two's-complement number
 ```
 
-[HW] `x[j]` for `j < 0` is the previous run's last samples (see below).
+[HW] For `j < 0`, `x[j]` is a last sample of the previous run (see below).
 
 - **Coefficient mapping.** The wire carries `c[0..63]`. Then `h[t] = c[t]` for
   `t` <= 63 and `h[t] = c[126 - t]` for `t` >= 63, so `c[63]` is the centre tap
@@ -219,18 +207,16 @@ fir_out[m] = bits 29..14 of S[m], as a 16-bit two's-complement number
 
 ## 7. COREFFT: the 256-point FFT
 
-Configuration: 256 points, 16-bit data, `DATA_BITS` 18, `TWID_BITS` 18, forward
-transform, natural-order output, `SCALE_ON` true with `SCALE_SCH` 255,
-`SCALE_EXP_ON` false, `CFG_ARCH` 1, `MEMBUF` 1. [RTL] (`COREFFT_C0.tcl`;
-generated with CoreFFT 8.0.107.) The configuration lists 18-bit data and
-twiddles and a fixed scaling schedule, but the block behaves as described
-below, with 16-bit data and twiddles and a data-dependent scaling rule. Trust
-the behaviour. [HW]
+The configuration is 256 points, 16-bit data, `DATA_BITS` 18, `TWID_BITS` 18, forward transform,
+natural-order output, `SCALE_ON` true with `SCALE_SCH` 255, `SCALE_EXP_ON` false, `CFG_ARCH` 1 and
+`MEMBUF` 1. [RTL] (`COREFFT_C0.tcl`, generated with CoreFFT 8.0.107.) The configuration lists 18-bit
+data and twiddles and a fixed scaling schedule, but the block behaves as described below, with 16-bit
+data and twiddles and a data-dependent scaling rule. Trust the behaviour. [HW]
 
 ### 7.1 Algorithm
 
-A radix-2, decimation-in-time FFT with 8 stages. `re` and `im` are integer
-arrays of 256 values that always fit in int16.
+The FFT is radix-2 and decimation-in-time, with 8 stages. The arrays `re` and `im` hold 256 integer
+values each, and the values always fit in int16.
 
 ```
 x = bit_reverse(window)               # index bits reversed: 8-bit
@@ -257,9 +243,9 @@ The complex product is `P.re = c.re*W.re - c.im*W.im` and
 
 ### 7.2 Twiddles
 
-`W[k] = (round(32767 * cos(2*pi*k/256)), -round(32767 * sin(2*pi*k/256)))`
-for `k` = 0 to 127: Q15 values with a scale of 2^15 - 1, not 2^15. Round to
-nearest as usual. Spot values (real, imaginary):
+Each twiddle `W[k] = (round(32767 * cos(2*pi*k/256)), -round(32767 * sin(2*pi*k/256)))`, for `k` = 0
+to 127, is a Q15 value with a scale of 2^15 - 1, not 2^15, rounded to nearest as usual. These spot
+values (real, imaginary) show the table:
 
 | k | W[k] |
 |---|---|
@@ -277,9 +263,9 @@ Both components fit a signed 16-bit multiplier input.
 
 ### 7.3 Scaling
 
-The decision is block-wide and made before each stage from that stage's whole
-input. It looks at each real and imaginary component separately (not the sum or
-the magnitude). The range test is two's complement, so it is asymmetric: -8192
+The scaling decision is block-wide, and the hardware makes it before each stage from the whole input
+of that stage. It looks at each real and imaginary component separately (not the sum or the
+magnitude). The range test is two's complement, so it is asymmetric: -8192
 does not scale at stages 2 to 8 but +8192 does, and -16384 does not scale at
 stage 1 but +16384 does. [HW]
 
@@ -290,16 +276,15 @@ writing stage `s`'s outputs, and for stage 1 while loading the input.
 
 ### 7.4 Input and output
 
-- **Input.** 256 real int16 values. The imaginary input is tied to 0, so the
-  model is only checked with real input. Values from -32768 to 32767 are all
-  fine.
-- **Output as stored.** The sequencer writes the hardware's output stream to
-  addresses 0 to 255 so that `stored[i]` is FFT bin `(i + 1) mod 256`. DC
-  (`X[0]`) is the last value stored, at index 255. [HW]
-- **Output scale.** Each stored value is the true FFT divided by `2**n`, where
-  `n` (0 to 8) is the number of stages that scaled. The board never reports
-  `n`; you work it out from the input with the rule above. [HW]
-- **Result range.** The final values always fit in int16.
+- **The input is 256 real int16 values.** The imaginary input is tied to 0, so the model is checked
+  only with real input. Every value from -32768 to 32767 is fine.
+- **The sequencer stores the output rotated by one bin.** It writes the output stream of the hardware
+  to addresses 0 to 255 so that `stored[i]` is FFT bin `(i + 1) mod 256`, and DC (`X[0]`) is the last
+  value stored, at index 255. [HW]
+- **Each stored value is scaled.** It equals the true FFT divided by `2**n`, where `n` (0 to 8) is the
+  number of stages that scaled. The board never reports `n`, so you work it out from the input with the
+  rule above. [HW]
+- **The result fits in int16.** The final values always do.
 
 ### 7.5 What a Verilog version has to do
 
@@ -308,8 +293,8 @@ one 16 x 16 complex multiplier (four multiplies, or three with the usual
 trick, giving the exact 33-bit sums before the shift), a 128-entry ROM of the
 twiddles above, a bit-reversed load, an 8-pass loop, and a peak detector that
 raises `scale` for the next pass if any stored component leaves the range for
-that stage. The `OUTP_READY`/valid handshake and the output order are up to
-you: the requirement is that the 256 stored words equal the table above.
+that stage. The `OUTP_READY` and valid handshake and the output order are up to you. The requirement is that the
+256 stored words equal the results that sections 7.1 to 7.4 define.
 
 ## 8. Checking a design against the board
 
@@ -327,7 +312,7 @@ without hardware.
 
 ## 9. The host side
 
-All of this lives in `driver/an5165/` (`corefft.py` is in `../CoreIP/model/`):
+The host side lives in `driver/an5165/` (`corefft.py` is in `../CoreIP/model/`):
 
 | Module | What it gives you |
 |---|---|
@@ -336,23 +321,23 @@ All of this lives in `driver/an5165/` (`corefft.py` is in `../CoreIP/model/`):
 | `corefft.py` | `transform(re, im=None)`, the bit-exact FFT. |
 | `mock_fpga.py` | A pty-based fake board for tests. It is stateless, so it does not model the FIR's delay line between runs. |
 
-Conventions: coefficients and samples are quantised with a scale of 2^14
-(`SCALE`), so 1.0 is 16384 and the largest safe amplitude is just under 2.0.
-`design_filter` uses `scipy.signal.firwin` with a boxcar window for 127 taps
-and returns the first 64. `generate_signal` is a two-tone sine sum.
+The driver quantises coefficients and samples with a scale of 2^14 (`SCALE`), so 1.0 is 16384 and the
+largest safe amplitude is just under 2.0. The function `design_filter` uses `scipy.signal.firwin` with
+a boxcar window for 127 taps and returns the first 64, and `generate_signal` makes a two-tone sine
+sum.
 
-To reach the board from macOS, the FlashPro5 enumerates as `0x1514:0x2008` and
-macOS has no serial driver for it, so you use libusb through `pyftdi`:
-`ftdi://0x1514:0x2008/4`. Interface 4 carries the UART; interface 3 is a
-separate factory test console. The tools are `cli.py` (one run, with a
-bit-exact check), `gui.py` (the PySide6 GUI) and the scripts in `probes/`, all in `driver/`.
+On macOS, the FlashPro5 enumerates as `0x1514:0x2008` and no serial driver binds to it, so you reach it
+through libusb with `pyftdi` (`ftdi://0x1514:0x2008/4`). Interface 4 carries the UART, and interface 3
+is a separate factory test console. The tools are `cli.py` (one run, with a bit-exact check), `gui.py`
+(the PySide6 GUI) and the scripts in `probes/`, all in `driver/`.
 
 ## 10. Rebuilding the firmware
 
-The app note ships a Libero TCL flow (`mpfs_an5165_v2024p1_df.zip`, folder
-`TCL_Scripts`) and a prebuilt programming job (`Programming_Job/top.job`).
-This repository has not rebuilt or reprogrammed the firmware; the vectors above
-come from whatever was already on the board.
+The app note ships a Libero TCL flow (in the folder `TCL_Scripts` of the design files at
+https://ww1.microchip.com/downloads/aemDocuments/documents/FPGA/SOCDesignFiles/mpfs_an5165_v2024p1_df.zip)
+and a prebuilt programming job (`Programming_Job/top.job`). The vectors above come from whatever
+firmware the board already carried, because the firmware has not been rebuilt or reprogrammed from
+this repository.
 
 To rebuild, run `script.tcl` in Libero SoC 2024.1. It creates the project
 (MPFS095T, FCSG325, -1 speed grade, Verilog) and sources, in order:
@@ -370,16 +355,15 @@ To rebuild, run `script.tcl` in Libero SoC 2024.1. It creates the project
 4. `4_implement_design.tcl`: synthesis, place and route, timing verification.
 5. `5_program_design.tcl`: programming data, an STP bitstream and a `top.job`.
 
-Core versions are in `common.tcl`: CoreFFT 8.0.107, CoreFIR_PF 3.0.121,
-COREUART 5.7.100, PF_CCC 2.2.220, PF_TPSRAM 1.1.108, CORERESET_PF 2.3.100.
+The file `common.tcl` lists the core versions: CoreFFT 8.0.107, CoreFIR_PF 3.0.121, COREUART 5.7.100,
+PF_CCC 2.2.220, PF_TPSRAM 1.1.108 and CORERESET_PF 2.3.100.
 
-The generated parameters for every core are in `src_components/*.tcl`. The
-parts of those files that disagree with measured behaviour are noted in
-sections 6 and 7.
+Each core has its generated parameters in `src_components/*.tcl`. Sections 6 and 7 note the parts of
+those files that disagree with measured behaviour.
 
 ## 11. Writing your own: what to copy and what to skip
 
-**You must match** (the contract the host sees):
+To keep the contract that the host sees, you must match the following:
 
 - The byte protocol in section 3, including that the connect handshake works
   only once per reset if you want existing clients to behave the same. A more
@@ -389,7 +373,7 @@ sections 6 and 7.
 - The FFT window `fir_out[128:384]`, the algorithm in section 7, and the stored
   bin order `(i + 1) mod 256`.
 
-**You can skip** (quirks nobody should depend on):
+You can skip these quirks, which nobody should depend on:
 
 - The first 47 FIR outputs, the held first 9, and the mixing of old and new
   coefficients there.
@@ -400,20 +384,21 @@ sections 6 and 7.
 
 ## 12. Not verified
 
+This page does not verify the following:
+
 - Complex FFT input, because `DATAI_IM` is tied to 0.
 - Cycle-exact timing of the sequencer relative to CoreFFT's valid signals.
 - The first run after a power-up reset (zero history assumed).
-- The 200 MHz fabric clock. It comes from the PLL configuration in the shipped
-  TCL (the bitstream on your board may differ) and from the UART divisor under
-  a divider formula I did not check against the datasheet. Microchip's own
-  testbench simulates 250 MHz. Nobody has measured the clock with a frequency
-  counter.
+- The 200 MHz fabric clock comes from the PLL configuration in the shipped TCL (the bitstream on your
+  board may differ) and from the UART divisor under a divider formula that the datasheet has not
+  confirmed. Microchip's own testbench simulates 250 MHz, and nobody has measured the clock with a
+  frequency counter.
 - The firmware rebuild flow (section 10), which has not been run.
 
 ## Appendix: the Libero components in the design
 
-These are not on the board; they live in the FPGA and come from the Libero
-scripts [AN]:
+The following components are not on the board. They live in the FPGA and come from the Libero scripts
+[RTL]:
 
 | Resource | Where seen | What it is |
 |---|---|---|
@@ -426,7 +411,4 @@ scripts [AN]:
 | PFSOC_INIT_MONITOR_C0 | `PFSOC_INIT_MONITOR_C0.tcl` | reports device initialisation; has settings for banks 0, 1, 7 and 8 |
 | CLKINT, INV | `top.tcl` | a clock buffer and an inverter |
 
-This page and `../CoreIP/` describe the UART, FIR and FFT in detail. The
-schematic's bank 2 symbol lists MMUART 1, 2 and 4, `SPI_1` and `I2C_0` as the
-alternate functions of its balls; the board wires only MMUART_1 and MMUART_4
-(FTDI UARTs B and C) and the Raspberry Pi header's SPI and ID balls (`../Board/README.md` sections 4.5 and 4.11).
+This page and `../CoreIP/` describe the UART, FIR and FFT in detail.

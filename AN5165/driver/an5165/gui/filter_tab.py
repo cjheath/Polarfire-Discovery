@@ -23,7 +23,7 @@ _BANDED_KINDS = ("bandpass", "bandstop")
 
 
 class FilterSettingTab(QWidget):
-    """Mirrors the original GUI's "Filter Generation" panel + Filter Graphs."""
+    """Mirrors the original GUI's "Filter Generation" panel and Filter Graphs."""
 
     error = Signal(str)
     generated = Signal()
@@ -101,7 +101,7 @@ class FilterSettingTab(QWidget):
         self.generated.emit()
 
     def _redraw_response(self) -> None:
-        """Draw the response of the generated filter against Hz at the current clock."""
+        """Draw the generated filter's response against Hz at the current clock."""
         if self._coeffs_f is None:
             return
         freqs, mag_db = dsp.frequency_response(self._coeffs_f, self._clock.hz)
@@ -109,7 +109,7 @@ class FilterSettingTab(QWidget):
         self.response_plot.plot(freqs, mag_db, pen="c")
 
     def get_quantized(self) -> np.ndarray | None:
-        """Returns the 63 quantized int16 coefficients, or None if not yet generated."""
+        """Return the N_COEFFS quantized int16 coefficients, or None before you generate a filter."""
         return self._coeffs_i16
 
 

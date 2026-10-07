@@ -1,16 +1,19 @@
 // dsp_demo_top.sv
 //
-// The complete AN5165 DSP demo for any FPGA: a clock, a reset and two UART
-// pins. It joins the UART, FIR and FFT cores of this directory to the control
-// logic in AN5165/HDL/, and speaks the protocol of AN5165/DemoHardware.md section 3 to the
-// same host tools (cli.py, gui.py) as the original board.
+// This module is the complete AN5165 DSP demo for any FPGA, with a clock, a
+// reset and two UART pins. It joins the UART, FIR and FFT cores of CoreIP/ to
+// the control logic in AN5165/HDL/, and speaks the protocol of
+// AN5165/DemoHardware.md section 3, so the host tools (cli.py, gui.py) work
+// with it as they do with the original board.
 //
-// Needed files: this directory's *.sv and compat/*.sv, and from ../HDL:
-// UART_IF.sv, UART_BYTE_RECEIVER.sv, UART_BYTE_SENDER.sv, FILTER_CONTROL_FSM.sv and
-// PFSOC_DSP_FLOW_TOP.sv.
+// A build needs this directory's PF_BUFFERS.sv, the files CoreIP/core_ram_sdp.sv,
+// core_fft_twiddle_rom.sv, core_fft.sv, core_fir.sv and core_uart.sv, and
+// AN5165/HDL/PFSOC_DSP_FLOW_TOP.sv, UART_IF.sv, UART_BYTE_RECEIVER.sv,
+// UART_BYTE_SENDER.sv and FILTER_CONTROL_FSM.sv. The compatibility modules in
+// CoreIP/compat/ are also needed, except COREUART_C0.sv.
 //
-// ClockHz sets the UART's bit time; nothing else depends on the clock rate
-// except timing closure of the FIR's 64 multipliers.
+// ClockHz sets the UART's bit time. Apart from that, the clock rate matters
+// only for timing closure of the FIR's 64 multipliers.
 
 module dsp_demo_top #(
   parameter int unsigned ClockHz  = 200_000_000,
@@ -25,8 +28,8 @@ module dsp_demo_top #(
   // Clocks per serial bit, rounded to the nearest whole clock.
   localparam int unsigned BitClocks = (ClockHz + BaudRate / 2) / BaudRate;
 
-  // Release reset synchronously. The synchronised reset then drives the cores'
-  // asynchronous reset inputs, which is the intended use.
+  // Reset releases synchronously, and the synchronised reset drives the cores'
+  // asynchronous reset inputs.
   // verilator lint_off SYNCASYNCNET
   logic [1:0] reset_release_q;
   logic       reset_n;

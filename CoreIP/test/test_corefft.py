@@ -1,6 +1,8 @@
-"""The CoreFFT model: scaling, accuracy and input checks. The comparison with vectors captured
-from hardware is in AN5165/driver/tests/test_reference_model.py, because the capture goes through the
-demo's UART."""
+"""These tests check the CoreFFT model's scaling, accuracy and input handling.
+
+AN5165/driver/tests/test_reference_model.py compares the model with vectors
+captured from hardware, because the capture goes through the demo's UART.
+"""
 
 import numpy as np
 import pytest

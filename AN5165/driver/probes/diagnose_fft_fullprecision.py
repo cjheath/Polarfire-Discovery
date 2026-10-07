@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""Diagnostic (not a pytest test -- needs real hardware): test whether
-CoreFFT is actually fed the FULL-PRECISION (pre >>14 shift) FIR accumulator
-values, not the same 16-bit truncated fir_out we read back over UART.
-ReverseEngineering.txt notes AN5165's SmartDesign wiring has both a
-FIRO[47:0] net and a separate FIRO[29:14] slice "feeding onward" -- it was
-never confirmed both go to the same destination. Since FIR is already
-proven bit-exact, we can reconstruct the untruncated signal in software and
-window-search THAT against real hardware's FFT output, using a random
-(non-periodic) test signal for real discriminating power -- a plain window
-search over the already-truncated fir_out (diagnose_fft_window_real.py)
-found no good match at all, so this tests a structurally different
-hypothesis rather than just more window offsets.
+"""Hardware diagnostic (not a pytest test, and it needs a real board).
+
+The script tests whether CoreFFT reads the full-precision FIR accumulator
+values (before the >>14 shift) instead of the 16-bit fir_out you read back
+over UART. AN5165/ReverseEngineering.txt notes that AN5165's SmartDesign
+wiring has both a FIRO[47:0] net and a separate FIRO[29:14] slice "feeding
+onward", and nothing shows that both go to the same destination. The FIR is
+bit-exact, so the script rebuilds the untruncated signal in software and
+searches every window of it against the board's FFT output. It uses a random
+(non-periodic) test signal, which discriminates between offsets far better
+than a periodic one. diagnose_fft_window_real.py runs the same search over
+the truncated fir_out.
 
 Usage: python probes/diagnose_fft_fullprecision.py [ftdi-url]
-Default port: ftdi://0x1514:0x2008/4
+The default port is ftdi://0x1514:0x2008/4.
 """
 
 from __future__ import annotations
@@ -30,9 +30,11 @@ from an5165.protocol import AN5165Link, N_FFT, N_FIR_OUT, N_SAMPLES, open_serial
 
 
 def full_precision_fir(coeffs_i16: np.ndarray, samples_i16: np.ndarray) -> np.ndarray:
-    """Same convolution as dsp.reference_fir_fft(), but WITHOUT the final
-    >>FIRO_SHIFT truncation to int16 -- the wider signal CoreFFT might
-    actually see, per the open question in this script's docstring."""
+    """Return the convolution of dsp.reference_fir_fft() without its final >>FIRO_SHIFT truncation to int16.
+
+    The result is the wider signal that CoreFFT would see under the
+    hypothesis in the module docstring.
+    """
     coeffs = np.asarray(coeffs_i16, dtype=np.int64)
     samples = np.asarray(samples_i16, dtype=np.int64)
     full_coeffs = np.concatenate([coeffs, coeffs[-2::-1]])
@@ -57,8 +59,8 @@ def main() -> int:
     port = sys.argv[1] if len(sys.argv) > 1 else "ftdi://0x1514:0x2008/4"
 
     coeffs = dsp.quantize(dsp.design_filter("lowpass", 200e6, 10e6))
-    # Same random (non-periodic) signal as diagnose_fft_window_real.py, so
-    # this is directly comparable to that earlier (negative) result.
+    # This is the same random (non-periodic) signal as diagnose_fft_window_real.py,
+    # so the two results are directly comparable.
     samples = dsp.quantize(np.random.default_rng(42).uniform(-0.5, 0.5, N_SAMPLES))
 
     ser = open_serial(port)

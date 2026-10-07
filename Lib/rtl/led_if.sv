@@ -1,6 +1,6 @@
 // led_if.sv
 //
-// A row of LEDs. Bit n of lit is 1 when LED n is lit, whatever the board's
+// This interface carries a row of LEDs. Bit n of lit is 1 when LED n is lit, whatever the board's
 // drive polarity. The module on the source modport owns the LEDs.
 
 interface led_if #(

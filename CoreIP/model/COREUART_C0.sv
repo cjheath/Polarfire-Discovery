@@ -1,20 +1,21 @@
 // COREUART_C0.sv  (simulation model)
 //
-// Behavioural model of the COREUART core in the configuration AN5165 uses:
-// 8 data bits, no parity, one stop bit, parallel (non-FIFO) interface.
+// This is a behavioural model of the COREUART core in the configuration AN5165
+// uses: 8 data bits, no parity, one stop bit, parallel (non-FIFO) interface.
 //
-// Receive side: serial data arrives on RX. When a byte is complete RXRDY
+// On the receive side, serial data arrives on RX. When a byte is complete RXRDY
 // rises with the byte on DATA_OUT. A low OEN pulse reads the byte, and RXRDY
 // then falls on the next clock.
 //
-// Transmit side: TXRDY is high when the transmit holding register is empty.
-// A low WEN with TXRDY high writes DATA_IN into it, and TXRDY falls. When the
+// On the transmit side, TXRDY is high when the transmit holding register is
+// empty. A low WEN with TXRDY high writes DATA_IN into it, and TXRDY falls. When the
 // transmit shifter is free the byte moves into it, TXRDY rises again and the
 // byte goes out on TX. Setting HoldingRegister to 0 makes TXRDY stay low for
 // the whole byte time instead, which is the most conservative behaviour.
 //
-// Response latencies (the real core's are not documented; the original RTL only
-// works if they are at least a few clocks, see AN5165/HDL/README.md):
+// The response latencies of the real core are not documented, and the original
+// RTL works only if they are at least a few clocks (AN5165/HDL/README.md).
+// Two parameters set them:
 //   RxClearClocks   clock edges from the first one that sees OEN low to the
 //                   edge where RXRDY falls (1 means RXRDY falls at that edge).
 //   TxAcceptClocks  clock edges from the first one that sees WEN low to the

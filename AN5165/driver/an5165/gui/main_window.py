@@ -28,13 +28,13 @@ from .worker import MOCK_PORT, LinkWorker
 
 try:
     from serial.tools import list_ports
-except ImportError:  # pragma: no cover - pyserial is a hard requirement, but be defensive
+except ImportError:  # pragma: no cover - pyserial is required, so this is a fallback
     list_ports = None
 
 
 class MainWindow(QMainWindow):
-    #: Emitted to request the worker thread do something -- Qt auto-queues
-    #: these across the thread boundary since LinkWorker lives elsewhere.
+    #: Requests to the worker thread. Qt queues them across the thread
+    #: boundary because LinkWorker lives on that thread.
     connect_requested = Signal(str)
     run_requested = Signal(object, object)
     disconnect_requested = Signal()
@@ -63,7 +63,7 @@ class MainWindow(QMainWindow):
         self.start_btn.setEnabled(False)
         self.start_btn.clicked.connect(self._on_start_clicked)
 
-        # The one sampling-clock setting. The tabs read it from self.clock and
+        # The tabs read the one sampling-clock setting from self.clock and
         # redraw their frequency axes when it changes.
         self.clock = SamplingClock()
         self.clock_mhz = QDoubleSpinBox()
@@ -216,9 +216,8 @@ class MainWindow(QMainWindow):
     # -- lifecycle -----------------------------------------------------------
 
     def closeEvent(self, event: QCloseEvent) -> None:
-        # Direct call (not a queued signal) is deliberate here: the window is
-        # closing regardless, so we just want the serial port/mock FPGA torn
-        # down promptly rather than racing a queued event against thread quit.
+        # A direct call (not a queued signal) tears the serial port or mock
+        # FPGA down promptly, so no queued event races the thread quit.
         self._worker.do_disconnect()
         self._thread.quit()
         self._thread.wait(2000)

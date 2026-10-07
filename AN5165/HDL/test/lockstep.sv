@@ -1,10 +1,10 @@
 // lockstep.sv  (test support)
 //
-// Drives the rewritten FILTER_CONTROL_FSM and Debounce and the original
-// Microchip modules (renamed ORIGINAL_* by run_simulation.py) with the same
-// random stimulus and compares every output on every clock. The rewrite must
-// be identical at the ports, because the FIR and FFT cores react to the exact
-// clock on which each strobe arrives.
+// This testbench drives the rewritten FILTER_CONTROL_FSM and Debounce and the
+// original Microchip modules (which run_simulation.py renames ORIGINAL_*) with
+// the same random stimulus, and compares every output on every clock. The
+// rewrite must be identical at the ports, because the FIR and FFT cores react
+// to the exact clock on which each strobe arrives.
 //
 // Plusargs: +seed=<n> +cycles=<n>
 
@@ -56,7 +56,7 @@ module lockstep;
     .fft_write_address_o(n_fft_wr_addr));
 
   // --------------------------------------------------------------------------
-  // Debouncer: a short and the default stable time.
+  // Debouncer, with a short and the default stable time.
   // --------------------------------------------------------------------------
   logic switch;
   logic o_short_pulse, n_short_pulse;
@@ -136,7 +136,7 @@ module lockstep;
       @(posedge clk);
       #0.5;
 
-      // start request: random gaps, mostly long enough for a run to finish.
+      // Start request, with random gaps that are mostly long enough for a run to finish.
       if (start_length != 0) begin
         start_length--;
         if (start_length == 0) start = 1'b0;

@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
-"""Diagnostic (not a pytest test -- needs real hardware): redo the FFT
-input-window offset search using a REAL (non-impulse) filter+signal run,
-where fir_out is densely nonzero across nearly the full 1024 samples --
-much more discriminating between candidate offsets than the earlier
-impulse-based search (diagnose_fft_window.py), where fir_out was sparse and
-many nearby offsets looked similarly plausible. Since FIR is already proven
-bit-exact against real hardware, hardware's own fir_out from this run IS
-the ground truth -- no separate software model needed for it.
+"""Hardware diagnostic (not a pytest test, and it needs a real board).
+
+The script searches for the FFT input-window offset using a real filter and
+signal run, in which fir_out is nonzero across nearly all 1024 samples. That
+run discriminates between candidate offsets much better than the impulse-based
+search in diagnose_fft_window.py, where a sparse fir_out makes many nearby
+offsets look similarly plausible. The FIR is bit-exact against the board, so
+the board's own fir_out is the ground truth and the script needs no software
+model for it.
 
 Usage: python probes/diagnose_fft_window_real.py [ftdi-url]
-Default port: ftdi://0x1514:0x2008/4
+The default port is ftdi://0x1514:0x2008/4.
 """
 
 from __future__ import annotations
@@ -29,11 +30,10 @@ def main() -> int:
     port = sys.argv[1] if len(sys.argv) > 1 else "ftdi://0x1514:0x2008/4"
 
     coeffs = dsp.quantize(dsp.design_filter("lowpass", 200e6, 10e6))
-    # Random (not periodic two-tone) input: a periodic input makes fir_out
-    # periodic too, which ties every window offset that's an exact multiple
-    # of the period apart -- exactly what produced the repeated-every-40
-    # offsets in the two-tone version of this test. Noise has no repeating
-    # structure, so no two window positions can look alike.
+    # The input is random rather than a periodic two-tone signal. A periodic
+    # input makes fir_out periodic, so every window offset that is a multiple
+    # of the period scores the same. Noise has no repeating structure, so no
+    # two window positions look alike.
     samples = dsp.quantize(np.random.default_rng(42).uniform(-0.5, 0.5, N_SAMPLES))
 
     ser = open_serial(port)

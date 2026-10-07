@@ -1,23 +1,23 @@
 // FILTER_CONTROL_FSM.sv
 //
-// Sequencer for one filter-and-FFT run. See AN5165/DemoHardware.md section 5
-// ("The sequencer") for the signal-by-signal description this file follows.
+// This module sequences one filter-and-FFT run, following the signal-by-signal
+// description in AN5165/DemoHardware.md section 5 ("The sequencer").
 //
 // UART_IF raises start_i once it holds a coefficient set and 1024 samples.
-// The sequencer then:
+// The sequencer then steps through four states:
 //   StReadCoefficients  streams the 64 coefficients from their buffer into
 //                       the FIR, last coefficient first.
 //   StApplyCoefficients tells the FIR the coefficient load is complete.
 //   StStreamSamples     feeds the 1024 samples to the FIR, one per clock, and
 //                       stores each FIR output word in the output buffer. It
 //                       raises fft_input_valid_o so the FFT sees the FIR
-//                       output words from address FftFirstAddress on.
+//                       output words from address FftFirstInputAddress on.
 //   StCaptureSpectrum   waits for the FFT to produce output, then stores 256
 //                       FFT output words and reports completion.
 //
-// Every output is a register, and the timing at the ports that connect to
-// the FIR, the FFT and the RAM buffers is exactly what the board expects:
-// do not add or remove a clock of delay without re-checking AN5165/DemoHardware.md.
+// Every output is a register. The timing at the ports to the FIR, the FFT
+// and the RAM buffers is what the board expects, so you must re-check
+// AN5165/DemoHardware.md before adding or removing a clock of delay.
 
 module FILTER_CONTROL_FSM (
   input  logic       clk_i,
@@ -59,8 +59,8 @@ module FILTER_CONTROL_FSM (
   localparam logic [9:0] LastSampleAddress       = 10'(NumSamples - 1);
   localparam logic [7:0] LastFftOutputAddress    = 8'(NumFftOutputs - 1);
 
-  // The FFT's first input word is the FIR output word at this stream address.
-  // fft_input_valid_o rises one clock after the address before it.
+  // The FFT's first input word is the FIR output word at this stream address,
+  // and fft_input_valid_o rises one clock after the address before it.
   localparam int unsigned FftFirstInputAddress = 128;
   localparam logic [9:0]  LastAddressBeforeFft = 10'(FftFirstInputAddress - 1);
 
@@ -107,7 +107,7 @@ module FILTER_CONTROL_FSM (
     sample_valid_d      = stream_enable_q;
 
     unique case (state_q)
-      // Wait for UART_IF. complete_o lasts only until the first idle clock.
+      // Wait for UART_IF. complete_o falls on the first idle clock.
       StIdle: begin
         if (start_i) begin
           coefficient_read_enable_d = 1'b1;
@@ -141,7 +141,7 @@ module FILTER_CONTROL_FSM (
         state_d                   = StStreamSamples;
       end
 
-      // Stream addresses 0 to 1023. The first clock only raises the enable.
+      // Stream addresses 0 to 1023. The first clock raises the enable and nothing else.
       StStreamSamples: begin
         apply_coefficients_d = 1'b0;
 

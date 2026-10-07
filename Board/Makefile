@@ -1,5 +1,5 @@
-# Board/Makefile: the PolarFire SoC Discovery Kit: pins, constraints and the demo design.
-# The driver is test/run_board_tests.py. Run "make" here to list the targets.
+# This Makefile builds and tests the PolarFire SoC Discovery Kit's pins, constraints and
+# demo design through test/run_board_tests.py. Run "make" here to list the targets.
 
 include ../tools/common.mk
 

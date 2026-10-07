@@ -95,7 +95,7 @@ module phy_eeprom
     return write_enable_i && (!in_protected_window(address) || protect_override_i);
   endfunction
 
-  // The register access issued in each step.
+  // Each step issues one register access, described by these signals.
   logic        issue_write;
   logic [4:0]  issue_register;
   logic [15:0] issue_data;

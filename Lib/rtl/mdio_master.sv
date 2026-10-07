@@ -1,6 +1,6 @@
 // mdio_master.sv
 //
-// IEEE 802.3 clause 22 station manager. Each register access sends a 32-bit
+// This module is an IEEE 802.3 clause 22 station manager. Each register access sends a 32-bit
 // preamble and the 32-bit frame (start, operation, PHY address, register address,
 // turn-around, data). A bit lasts 2 * HalfPeriodClocks clocks: mdc is low for the
 // first half, with the data line changing at its start, and high for the second.

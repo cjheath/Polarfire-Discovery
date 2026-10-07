@@ -21,7 +21,7 @@ from .clock import SamplingClock
 
 
 class FilterInputTab(QWidget):
-    """Mirrors the original GUI's "Filter Input Signal Generation" panel + plots."""
+    """Mirrors the original GUI's "Filter Input Signal Generation" panel and plots."""
 
     error = Signal(str)
     generated = Signal()
@@ -100,7 +100,7 @@ class FilterInputTab(QWidget):
         self.fft_plot.plot(freqs, mag, pen="y")
 
     def get_quantized(self) -> np.ndarray | None:
-        """Returns the 1024 quantized int16 samples, or None if not yet generated."""
+        """Return the 1024 quantized int16 samples, or None before you generate a signal."""
         return self._samples_i16
 
 

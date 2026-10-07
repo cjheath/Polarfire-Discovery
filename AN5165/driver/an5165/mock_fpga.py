@@ -1,9 +1,9 @@
 """A hardware-free test double for the AN5165 FPGA's UART protocol.
 
-Implements the *device* side of the exact state machine in protocol.py
-(the same sequence UART_IF.v implements), running over a real Linux pty pair
-so the host-side AN5165Link can be exercised through an actual pyserial
-connection without any PolarFire hardware attached.
+The mock implements the device side of the state machine in protocol.py,
+which is the sequence UART_IF.v implements. It runs over a Linux pty pair, so
+you can exercise the host-side AN5165Link through a real pyserial connection
+without any PolarFire hardware.
 """
 
 from __future__ import annotations
@@ -35,8 +35,8 @@ class MockFPGA:
     """Serves the FPGA side of the AN5165 protocol over a raw pty file descriptor.
 
     response_fn(coeffs_i16, samples_i16) -> (fir_i16, fft_re_i16, fft_im_i16)
-    computes what to send back for each run; defaults to all-zeros, but tests
-    typically pass an5165.dsp.reference_fir_fft to get realistic behavior.
+    computes the reply to each run. It defaults to all zeros, and tests
+    typically pass an5165.dsp.reference_fir_fft for realistic replies.
     """
 
     def __init__(self, master_fd: int, response_fn=None):
@@ -108,14 +108,14 @@ class MockFPGA:
 
 
 class ProtocolViolation(Exception):
-    """Raised inside MockFPGA if the host sends something it doesn't expect."""
+    """Raised inside MockFPGA when the host sends an unexpected byte."""
 
 
 def open_mock_link(response_fn=None, timeout: float = 2.0, log=None):
     """Create a connected (AN5165Link, MockFPGA, serial.Serial) triple for tests.
 
-    Caller is responsible for calling ser.close() and fpga.stop() when done
-    (or use as a context manager via MockLink below).
+    You must call ser.close() and fpga.stop() when you finish, or use MockLink
+    below as a context manager.
     """
     import serial
 
@@ -125,10 +125,10 @@ def open_mock_link(response_fn=None, timeout: float = 2.0, log=None):
     slave_name = os.ttyname(slave_fd)
     os.close(slave_fd)  # pyserial reopens the slave device node by path
 
-    # Open the slave via pyserial BEFORE starting the mock thread's reads on
-    # master_fd: while no fd has the slave open, a read on master_fd can see
-    # a transient EOF, which would make MockFPGA think the pty closed and
-    # exit its serve loop before ever seeing the host's first byte.
+    # Open the slave via pyserial before the mock thread starts reading
+    # master_fd. While no fd has the slave open, a read on master_fd can see a
+    # transient EOF, which makes MockFPGA think the pty closed and exit its
+    # serve loop before it sees the host's first byte.
     ser = serial.Serial(slave_name, baudrate=115200, timeout=timeout)
 
     fpga = MockFPGA(master_fd, response_fn=response_fn)
@@ -139,7 +139,7 @@ def open_mock_link(response_fn=None, timeout: float = 2.0, log=None):
 
 
 class MockLink:
-    """Context manager wrapping open_mock_link() for convenient use in tests."""
+    """Context manager that wraps open_mock_link() for tests."""
 
     def __init__(self, response_fn=None, timeout: float = 2.0, log=None):
         self._response_fn = response_fn

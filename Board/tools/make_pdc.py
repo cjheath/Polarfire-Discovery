@@ -6,11 +6,12 @@
 
 discovery_demo.pdc has the ball numbers of discovery_demo_top.
 discovery_headers.pdc has the pad ports of a top level that uses rpi_header_pads and
-mikrobus_pads. Connect rpi_pad_io to the pad_io of rpi_header_pads, and each
-mikrobus_*_pad_* port to the same-named port of mikrobus_pads without the prefix. Its
-rpi_pad_io[n] is the n-th fabric-owned Raspberry Pi pin, lowest BCM number first. The set of owned pins must equal RpiFabricOwned in
-rtl/discovery_board_pkg.sv, or the script stops. A net that is not in pins.csv, or that
-sits in a bank without a known I/O standard, also stops it.
+mikrobus_pads. You connect rpi_pad_io to the pad_io of rpi_header_pads, and each
+mikrobus_*_pad_* port to the same-named port of mikrobus_pads without the prefix.
+Its rpi_pad_io[n] is the n-th fabric-owned Raspberry Pi pin, lowest BCM number first.
+The script stops if the set of owned pins differs from RpiFabricOwned in
+rtl/discovery_board_pkg.sv, and also if a net is not in pins.csv or sits in a bank
+without a known I/O standard.
 """
 
 import argparse

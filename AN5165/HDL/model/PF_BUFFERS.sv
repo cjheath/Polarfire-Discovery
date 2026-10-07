@@ -1,10 +1,11 @@
 // PF_BUFFERS.sv  (simulation model)
 //
-// The five RAM buffers of the design (AN5165/DemoHardware.md section 4), under the module
-// and port names Libero generates for them, so PFSOC_DSP_FLOW_TOP instantiates
-// the same names in simulation and in a Libero build.
+// This file models the five RAM buffers of the design (AN5165/DemoHardware.md
+// section 4) under the module and port names Libero generates for them, so
+// PFSOC_DSP_FLOW_TOP instantiates the same names in simulation and in a
+// Libero build.
 
-// One file holds the five generated buffer modules.
+// This one file holds all five generated buffer modules.
 // verilator lint_off DECLFILENAME
 module PF_COEF_BUF (        // 128 words, only the first 64 are used
   input  logic        CLK,

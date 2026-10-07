@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
-"""Diagnostic (not a pytest test -- needs real hardware): find which 256-sample
-window of fir_out actually feeds CoreFFT, by brute-forcing every possible
-window offset against a real hardware run and checking which one's FFT is a
-consistent SINGLE COMPLEX multiple of the real fft_re/fft_im hardware
-returned (magnitude AND phase, not just magnitude -- a plain right-shift
-scaling should leave phase completely unchanged, so phase mismatches are
-just as disqualifying as magnitude mismatches).
+"""Hardware diagnostic (not a pytest test, and it needs a real board).
+
+The script finds the 256-sample window of fir_out that feeds CoreFFT. It tries
+every window offset against one board run, and looks for the offset whose FFT
+is a single complex multiple of the fft_re and fft_im the board returned. The
+test covers phase as well as magnitude, because a plain right-shift scaling
+leaves the phase unchanged, so a phase mismatch disqualifies an offset as much
+as a magnitude mismatch does. The input is a sparse impulse response, which
+discriminates weakly between offsets, so diagnose_fft_window_real.py and
+diagnose_fft_hypotheses.py repeat the search with a random signal.
 
 Usage: python probes/diagnose_fft_window.py [ftdi-url]
-Default port: ftdi://0x1514:0x2008/4
+The default port is ftdi://0x1514:0x2008/4.
 """
 
 from __future__ import annotations
@@ -31,8 +34,8 @@ def main() -> int:
         link = AN5165Link(ser, log=print)
         link.connect()
 
-        # Distinctive ramp coefficients + a single impulse sample, so fir_out
-        # is exactly known (zero everywhere except a known 127-sample span).
+        # Ramp coefficients and a single impulse sample make fir_out exactly
+        # known: zero everywhere except a known 127-sample span.
         coeffs = (np.arange(1, N_COEFFS + 1, dtype=np.int64) * 100).astype(np.int16)
         samples = np.zeros(N_SAMPLES, dtype=np.int16)
         samples[0] = 16384
@@ -52,12 +55,12 @@ def main() -> int:
     print("hw_fft[:8] =", [complex(round(v.real), round(v.imag)) for v in hw_fft[:8]])
 
     def ratio_consistency(candidate: np.ndarray) -> tuple[float, complex]:
-        """relative spread of hw_fft/candidate around its complex mean.
+        """Return the relative spread of hw_fft/candidate around its complex mean.
 
-        Uses the FULL complex ratio, not just magnitude: a real right-shift
-        scaling changes magnitude only and leaves phase untouched, so a
-        candidate that's right except for a phase/ordering error must still
-        score badly here, unlike a magnitude-only comparison.
+        The spread uses the full complex ratio, not just the magnitude. A
+        right-shift scaling changes the magnitude only, so a candidate with a
+        phase or ordering error scores badly here, which a magnitude-only
+        comparison would miss.
         """
         nz = np.abs(candidate) > 1e-6
         if not nz.any():
@@ -108,10 +111,10 @@ def main() -> int:
             _, line = report(f"{name} phase={phase}", spectrum)
             print(line)
 
-    # fir_out windows near ~130 were clearly the best of everything above (by
-    # the OLD magnitude-only metric), but not a clean match. Test bit-reversed
-    # bin order (common in hardware FFT cores) and conjugate (imaginary-sign
-    # convention) properly this time, using the phase-sensitive metric.
+    # The fir_out windows near offset 130 score best of the hypotheses above
+    # but are not a clean match. This step scores bit-reversed bin order
+    # (common in hardware FFT cores) and the conjugate (imaginary-sign
+    # convention) with the phase-sensitive metric.
     print("\n--- Refining near the best fir_out offsets: natural vs bit-reversed order, vs conjugate ---")
     n_bits = N_FFT.bit_length() - 1  # 8 for N_FFT=256
     bitrev = np.array([int(format(i, f"0{n_bits}b")[::-1], 2) for i in range(N_FFT)])

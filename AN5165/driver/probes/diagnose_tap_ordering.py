@@ -14,12 +14,12 @@ ser = open_serial("ftdi://0x1514:0x2008/4")
 link = AN5165Link(ser, log=print)                                                                                                  
 link.connect()                                                                                                                     
                                                                                                                                  
-# Distinctive per-position values (100, 200, 300, ...) instead of a real                                                           
-# filter's coefficients, so each tap is individually identifiable in the output.                                                   
+# The coefficients are 100, 200, 300, ... instead of a real filter's, so each                                                      
+# tap is individually identifiable in the output.                                                                                  
 coeffs = (np.arange(1, N_COEFFS + 1, dtype=np.int64) * 100).astype(np.int16)                                                       
                                                                                                                                  
-# Impulse at sample 0, scaled by 2**14 so the >>14 hardware shift exactly                                                          
-# cancels out: fir_out[n] == coeffs[n] (as hardware orders/uses them), exactly.                                                    
+# The impulse at sample 0 is scaled by 2**14, so the >>14 hardware shift                                                           
+# cancels it exactly and fir_out[n] == coeffs[n] as the hardware orders them.                                                      
 samples = np.zeros(N_SAMPLES, dtype=np.int16)                                                                                      
 samples[0] = 16384                                                                                                                 
                                                                                                                                  

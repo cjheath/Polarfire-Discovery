@@ -1,8 +1,8 @@
 // spi_if.sv
 //
-// An SPI bus. The controller modport is the master: it drives sclk, mosi and the
-// active-low chip selects cs_n, and reads miso. The bus modport is the view of
-// whatever carries the signals on.
+// This interface is an SPI bus. The controller modport is the master: it drives sclk, mosi and the
+// active-low chip selects cs_n, and reads miso. The bus modport is the view
+// from whatever carries the signals.
 
 interface spi_if #(
   parameter int unsigned NumSelects = 1

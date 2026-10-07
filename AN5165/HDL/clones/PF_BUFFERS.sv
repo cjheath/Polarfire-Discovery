@@ -1,12 +1,12 @@
 // PF_BUFFERS.sv  (compatibility wrappers)
 //
-// The five RAM buffers of the design (AN5165/DemoHardware.md section 4) under the module
-// and port names Libero generates, built on core_ram_sdp, so a build needs no
-// vendor RAM cores. Each is a simple dual-port RAM of 16-bit words: a write
-// when W_EN is high, and a synchronous read when R_EN is high that holds R_DATA
-// while R_EN is low.
+// This file builds the five RAM buffers of the design (AN5165/DemoHardware.md
+// section 4) on CoreIP/core_ram_sdp.sv, under the module and port names Libero
+// generates, so a build needs no vendor RAM cores. Each buffer is a simple
+// dual-port RAM of 16-bit words. It writes when W_EN is high, and it reads
+// synchronously when R_EN is high and holds R_DATA while R_EN is low.
 
-// One file holds the five generated buffer modules.
+// This one file holds all five generated buffer modules.
 // verilator lint_off DECLFILENAME
 
 module PF_COEF_BUF (        // 128 words, only the first 64 are used

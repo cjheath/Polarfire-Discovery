@@ -7,7 +7,7 @@
     python Board/test/run_board_tests.py pdc     # fail if constraints/*.pdc is out of date
     python Board/test/run_board_tests.py all
 
-The reusable blocks they use are tested in Lib/test. Each command exits 0 when everything matches.
+Lib/test tests the reusable blocks that these tests use. Each command exits 0 when everything matches.
 """
 
 from __future__ import annotations

@@ -1,6 +1,6 @@
 // dip_switch_if.sv
 //
-// A bank of DIP switches. Bit n of on is 1 when switch n is in its ON position,
+// This interface carries a bank of DIP switches. Bit n of on is 1 when switch n is in its ON position,
 // whatever the board's logic level. The value is synchronous to the clock of
 // the module on the source modport.
 

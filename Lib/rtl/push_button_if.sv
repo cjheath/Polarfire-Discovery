@@ -1,6 +1,6 @@
 // push_button_if.sv
 //
-// A row of push buttons, already debounced. Bit n of pressed is 1 while button n
+// This interface carries a row of debounced push buttons. Bit n of pressed is 1 while button n
 // is held. Bit n of press is 1 for one clock when pressed[n] rises. Both are
 // synchronous to the clock of the module on the source modport.
 

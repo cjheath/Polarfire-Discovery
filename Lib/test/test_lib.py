@@ -1,4 +1,4 @@
-"""The portable blocks in Lib/rtl, simulated with Verilator.
+"""These tests simulate the portable blocks in Lib/rtl with Verilator.
 
 The simulations take a few seconds each. These tests skip when Verilator is not installed.
 Run only these with `pytest Lib/test/test_lib.py`.

@@ -1,6 +1,7 @@
 // phy_eeprom_if.sv
 //
-// One byte read or write of the EEPROM behind an Ethernet PHY. The requester pulses
+// This interface carries one byte read or write of the EEPROM behind an Ethernet
+// PHY. The requester pulses
 // start for one clock while busy is low. The completer pulses done for one clock when
 // the operation ends, with rdata valid for a read and error giving the result.
 

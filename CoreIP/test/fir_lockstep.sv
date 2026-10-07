@@ -7,9 +7,9 @@
 // The core's pipeline is 8 stages deep, so for PipelineSettle valid samples
 // after a coefficient set takes effect the two may differ (AN5165/DemoHardware.md section
 // 6: the AN5165 design never reads those). The comparison skips that window.
-// Random stalls in the sample stream test that the pipeline holds its state.
+// Random stalls in the sample stream check that the pipeline holds its state.
 //
-// Plusargs: +seed=<n> +cycles=<n>
+// The plusargs are +seed=<n> and +cycles=<n>.
 
 `timescale 1ns / 1ps
 

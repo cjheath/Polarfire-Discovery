@@ -1,4 +1,4 @@
-"""Text Viewer tab: raw numeric values in a 4-column table, mirroring the original."""
+"""Text Viewer tab: raw numeric values in a 4-column table, as in the original GUI."""
 
 from __future__ import annotations
 

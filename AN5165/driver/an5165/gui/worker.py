@@ -1,9 +1,9 @@
 """Background-thread owner of the AN5165 link.
 
-Serial I/O must never run on the Qt GUI thread. LinkWorker is a QObject
-meant to be moved to its own QThread (see main_window.py); the GUI talks to
-it only via signals (queued automatically across the thread boundary by Qt)
-and never touches AN5165Link/serial.Serial/MockFPGA directly.
+Serial I/O never runs on the Qt GUI thread. LinkWorker is a QObject that
+main_window.py moves to its own QThread. The GUI talks to it only through
+signals, which Qt queues across the thread boundary, and never touches
+AN5165Link, serial.Serial or MockFPGA directly.
 """
 
 from __future__ import annotations
@@ -13,8 +13,7 @@ from PySide6.QtCore import QObject, Signal, Slot
 from .. import dsp, mock_fpga
 from ..protocol import AN5165Link, open_serial
 
-#: Sentinel port value the GUI uses to request the hardware-free mock FPGA
-#: instead of a real serial device.
+#: Port value that makes the GUI use the mock FPGA instead of a real serial device.
 MOCK_PORT = "__mock__"
 
 

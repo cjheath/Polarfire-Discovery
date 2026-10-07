@@ -1,6 +1,6 @@
 // phy_eeprom_apb_tb.sv  (test)
 //
-// phy_eeprom_apb driven through its APB registers, on top of the same chain as
+// This test drives phy_eeprom_apb through its APB registers, on the same chain as
 // phy_eeprom_tb: phy_eeprom, mdio_master, mdio_owner_mux and the bit-level PHY model.
 // It stops with $fatal on the first difference.
 

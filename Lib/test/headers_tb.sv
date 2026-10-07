@@ -1,8 +1,8 @@
 // headers_tb.sv  (test)
 //
-// The mikroBUS and Raspberry Pi header adapters and pad modules: each signal of an
-// spi_if, i2c_if or uart_if must reach the pad it should, and each input pad must reach
-// the right place. The Raspberry Pi side runs twice: with the pins the Discovery Kit
+// This test checks that, in the mikroBUS and Raspberry Pi header adapters and pad
+// modules, each signal of an spi_if, i2c_if or uart_if reaches the pad it should and
+// each input pad reaches the right place. The Raspberry Pi side runs twice: with the pins the Discovery Kit
 // gives the fabric, and with all 28. It stops with $fatal on the first difference.
 
 `timescale 1ns / 1ps
@@ -62,7 +62,7 @@ module headers_tb;
       expect_equal("an", socket.an, n[3]);
       expect_equal("irq", socket.irq, n[4]);
     end
-    // I2C: open drain on pull-ups.
+    // I2C lines are open drain, with pull-ups.
     mb_i2c.scl_oe = 1'b0; mb_i2c.scl_o = 1'b0; mb_i2c.sda_oe = 1'b0; mb_i2c.sda_o = 1'b0;
     #1;
     expect_equal("released lines float high", {scl_pad, sda_pad, mb_i2c.scl_i, mb_i2c.sda_i}, 4'b1111);

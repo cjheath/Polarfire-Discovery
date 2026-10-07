@@ -1,5 +1,7 @@
-"""The demo's reference model against vectors captured from the board (CoreIP/test/data and
-AN5165/driver/tests/data)."""
+"""The demo's reference model matches vectors captured from the board.
+
+The vectors live in CoreIP/test/data and AN5165/driver/tests/data.
+"""
 
 import pathlib
 
@@ -7,7 +9,7 @@ import numpy as np
 import pytest
 
 from an5165 import dsp
-import corefft  # CoreIP/model, put on the import path by an5165
+import corefft  # CoreIP/model, which an5165 puts on the import path
 
 HERE = pathlib.Path(__file__).resolve().parent
 GOLDEN = HERE.parents[2] / "CoreIP" / "test" / "data"
