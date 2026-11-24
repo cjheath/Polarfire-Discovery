@@ -107,7 +107,7 @@ Three power LEDs show 5P0V, VDD and 1P8V.
   at 1.8 V [UG 3.9, SCH p7]. AN5165 calls this pin `REF_CLK_0` and uses it as the reference of its
   PLL (`PLL_IN_FREQ_0:50`) [AN]. The guide does not say what clock the fabric runs at, because that
   depends on how a design configures its PLL. This page therefore does not settle whether AN5165
-  runs at 200 MHz or 250 MHz (see `../AN5165/DemoHardware.md` section 2).
+  runs at 200 MHz or 250 MHz (see `../AN5165.hdl/DemoHardware.md` section 2).
 - The 125 MHz LVDS oscillator X1 (10 ppm) drives the MSS reference clock input on bank 5, balls P5
   and P4 [UG 3.10].
 - `DEVRST_n` (ball E8) is the chip's full-reset input. A Microchip MCP121T supervisor (U19) drives
@@ -348,7 +348,7 @@ through the level translator U3 [draw, sheets 7 and 10]. UARTs B and C reach MSS
 USB interfaces 1 to 4 are the FT4232HL's channels A to D (I assume the usual order). Channel A is
 the FPGA's JTAG, B and C are the MSS UARTs in the table above, and D is the fabric UART. When the
 AN5165 design was loaded, interface 3 (C) printed a "Microchip MPFS-DISCO-KIT Test" / "DDR Memory
-Test" banner (`../AN5165/ReverseEngineering.txt`). Nothing in the sources says what interface 2 (B) does.
+Test" banner (`../AN5165.py/ReverseEngineering.txt`). Nothing in the sources says what interface 2 (B) does.
 
 The AN5165 programming job (read from its `header.xml` in the design files) programs
 only the fabric (erased first) and the sNVM. It does not touch the eNVM, and
@@ -417,14 +417,16 @@ unconnected. There are 101 balls connected and 17 unconnected [draw]. Several qu
 | `tools/make_pdc.py` | writes the constraint files from `pins.csv` and checks the ownership mask against it |
 | `../tools/extract_pdf_text.py` | PDF to text (needs `pypdf`, and `cryptography` for the guide) |
 
-To rebuild `pins.csv`, download the user guide, the schematic and the AN5165 design files (see
-References) into one folder, set `DOCS` to that folder, and run these commands from the repository root:
+To rebuild `pins.csv`, run `make fetch` in this folder (it downloads the user guide and the schematic into
+`vendor/`, which git ignores) and `make fetch-microchip` in `../AN5165.hdl` (the AN5165 design files), then run
+these commands from the repository root:
 
 ```
+DOCS=Board/vendor
 .venv/bin/python tools/extract_pdf_text.py /tmp/discovery $DOCS/PolarFire_SoC_FPGA_Discovery_Kit_User_Guide.pdf $DOCS/PolarFire_SoC_Discovery_Kit_Rev1_SCH_REV0P1_072623_01.pdf
 .venv/bin/python Board/tools/schematic_balls.py /tmp/discovery/PolarFire_SoC_Discovery_Kit_Rev1_SCH_REV0P1_072623_01.txt /tmp/discovery/balls.csv
 .venv/bin/python Board/tools/guide_pins.py /tmp/discovery/PolarFire_SoC_FPGA_Discovery_Kit_User_Guide.txt /tmp/discovery/guide.csv
-.venv/bin/python Board/tools/build_pin_map.py /tmp/discovery/balls.csv /tmp/discovery/guide.csv $DOCS/mpfs_an5165_v2024p1_df/TCL_Scripts/src/src_constraints/io_constraints.pdc Board/schematic_nets.csv Board/pins.csv
+.venv/bin/python Board/tools/build_pin_map.py /tmp/discovery/balls.csv /tmp/discovery/guide.csv AN5165.hdl/microchip/mpfs_an5165_v2024p1_df/TCL_Scripts/src/src_constraints/io_constraints.pdc Board/schematic_nets.csv Board/pins.csv
 ```
 
 The build checks that every ball the guide names exists in the schematic's table (all 83 do) and

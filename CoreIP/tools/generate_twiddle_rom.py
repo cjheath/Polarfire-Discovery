@@ -2,7 +2,7 @@
 """Write core_fft_twiddle_rom.sv, the FFT's 128-entry twiddle table.
 
 Each entry is W[k] = (round(32767 cos(2 pi k / 256)), round(-32767 sin(2 pi
-k / 256))) for k = 0 to 127, the values of AN5165/DemoHardware.md section 7.2.
+k / 256))) for k = 0 to 127, the values of AN5165.hdl/DemoHardware.md section 7.2.
 The script takes them from CoreIP/model/corefft.py, so the hardware and the
 Python model cannot drift apart.
 
@@ -26,7 +26,7 @@ def render() -> str:
     lines = [
         "// core_fft_twiddle_rom.sv",
         "//",
-        "// This is the FFT twiddle table of AN5165/DemoHardware.md section 7.2:",
+        "// This is the FFT twiddle table of AN5165.hdl/DemoHardware.md section 7.2:",
         "//   W[k] = (round(32767 cos(2 pi k / 256)), round(-32767 sin(2 pi k / 256))),",
         "// for k = 0 to 127. CoreIP/tools/generate_twiddle_rom.py generates it from",
         "// CoreIP/model/corefft.py, so do not edit it by hand.",

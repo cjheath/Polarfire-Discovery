@@ -1,6 +1,6 @@
 """These tests check the CoreFFT model's scaling, accuracy and input handling.
 
-AN5165/driver/tests/test_reference_model.py compares the model with vectors
+AN5165.py/driver/tests/test_reference_model.py compares the model with vectors
 captured from hardware, because the capture goes through the demo's UART.
 """
 

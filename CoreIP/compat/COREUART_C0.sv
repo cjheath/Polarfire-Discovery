@@ -1,8 +1,8 @@
 // COREUART_C0.sv  (compatibility wrapper)
 //
 // This wrapper presents core_uart under the module and port names Libero
-// generates for COREUART, so AN5165/HDL/ can use it in place of
-// CoreIP/model/COREUART_C0.sv. The ports follow AN5165/DemoHardware.md
+// generates for COREUART, so AN5165.hdl/ can use it in place of
+// CoreIP/model/COREUART_C0.sv. The ports follow AN5165.hdl/DemoHardware.md
 // section 3: DATA_IN is the byte to transmit, DATA_OUT is the received byte,
 // OEN and WEN are active-low strobes, and CSN is the chip select. The
 // wrapper accepts BIT8, ODD_N_EVEN and PARITY_EN and ignores them, because

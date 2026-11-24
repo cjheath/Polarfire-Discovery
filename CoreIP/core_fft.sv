@@ -1,7 +1,7 @@
 // core_fft.sv
 //
 // This module is a 256-point forward FFT with 16-bit data and conditional
-// block scaling, bit-exact with the AN5165 CoreFFT block. AN5165/DemoHardware.md
+// block scaling, bit-exact with the AN5165 CoreFFT block. AN5165.hdl/DemoHardware.md
 // section 7.1 specifies the arithmetic.
 //
 // How it works
@@ -25,7 +25,7 @@
 //   A run takes 1066 clocks to reach output_ready_o. The AN5165 sequencer relies
 //   on output starting no sooner than 641 clocks after the last input: it
 //   streams 640 more FIR words first and must already be waiting when
-//   output_ready_o rises (AN5165/DemoHardware.md section 5; AN5165/HDL/FILTER_CONTROL_FSM.sv).
+//   output_ready_o rises (AN5165.hdl/DemoHardware.md section 5; AN5165.hdl/FILTER_CONTROL_FSM.sv).
 //   Bin X[0] is on the outputs in the first clock output_ready_o is high.
 //
 // Butterfly pipeline (one stage per clock; "cycle n" is n clocks after issue)

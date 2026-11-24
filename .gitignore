@@ -35,3 +35,15 @@ obj_dir/
 *.vcd.gz
 *.fst
 *.fsdb
+
+# Downloaded from Microchip on request (make fetch-microchip, make -C Board fetch), never committed
+AN5165.hdl/microchip/
+Board/vendor/
+
+# Libero builds, FlashPro files and the unpacked 32-bit library
+AN5165.hdl/build/
+fp_job/
+fp.tcl
+fp.log
+Libero/lib32/x/
+*.log

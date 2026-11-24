@@ -3,8 +3,8 @@
 You give transform() 256 complex int16 samples and it returns the 256 complex
 int16 bins the hardware produces, in natural order, plus the number of stages
 that scaled by 1/2. It matches real hardware bit for bit; see
-CoreIP/test/test_corefft.py, AN5165/driver/tests/test_reference_model.py and
-AN5165/driver/probes/replay_corefft_golden.py.
+CoreIP/test/test_corefft.py, AN5165.py/driver/tests/test_reference_model.py and
+AN5165.py/driver/probes/replay_corefft_golden.py.
 
 The block is a radix-2 decimation-in-time FFT with 16-bit data and
 conditional block scaling:

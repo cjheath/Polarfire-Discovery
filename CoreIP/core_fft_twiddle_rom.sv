@@ -1,6 +1,6 @@
 // core_fft_twiddle_rom.sv
 //
-// This is the FFT twiddle table of AN5165/DemoHardware.md section 7.2:
+// This is the FFT twiddle table of AN5165.hdl/DemoHardware.md section 7.2:
 //   W[k] = (round(32767 cos(2 pi k / 256)), round(-32767 sin(2 pi k / 256))),
 // for k = 0 to 127. CoreIP/tools/generate_twiddle_rom.py generates it from
 // CoreIP/model/corefft.py, so do not edit it by hand.

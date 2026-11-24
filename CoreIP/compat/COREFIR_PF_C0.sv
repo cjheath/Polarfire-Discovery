@@ -1,7 +1,7 @@
 // COREFIR_PF_C0.sv  (compatibility wrapper)
 //
 // This wrapper presents core_fir under the module and port names Libero
-// generates for CoreFIR_PF, so AN5165/HDL/ can use it in place of
+// generates for CoreFIR_PF, so AN5165.hdl/ can use it in place of
 // CoreIP/model/COREFIR_PF_C0.sv.
 
 module COREFIR_PF_C0 (

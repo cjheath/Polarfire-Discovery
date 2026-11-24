@@ -2,10 +2,10 @@
 
 This folder contains SystemVerilog versions of the three closed Microchip cores that the AN5165 demo
 uses: **CoreUART**, **CoreFIR_PF** and **CoreFFT**. Each clone is written to synthesize for any FPGA
-and to simulate under Verilator. Together with the control logic in `../AN5165/HDL/` and
-`../AN5165/HDL/clones/`, the three clones make a complete copy of the demo that needs no vendor IP.
+and to simulate under Verilator. Together with the control logic in `../AN5165.hdl/` and
+`../AN5165.hdl/clones/`, the three clones make a complete copy of the demo that needs no vendor IP.
 
-The specification of each core is `../AN5165/DemoHardware.md`, and the source file of each core says
+The specification of each core is `../AN5165.hdl/DemoHardware.md`, and the source file of each core says
 which section it implements. Each core reproduces, bit for bit, the behaviour measured on a real
 board, as that document describes.
 
@@ -23,9 +23,9 @@ board, as that document describes.
 | `tools/generate_twiddle_rom.py` | Regenerates the twiddle ROM from `model/corefft.py` |
 | `test/` | Testbenches, the test vectors captured from the board (`test/data/`) and the driver `run_core_tests.py` |
 
-The `compat/` wrappers let `../AN5165/HDL/PFSOC_DSP_FLOW_TOP.sv` use these cores unchanged, in place
+The `compat/` wrappers let `../AN5165.hdl/PFSOC_DSP_FLOW_TOP.sv` use these cores unchanged, in place
 of the behavioural models in `model/`. The RAM buffers of the demo and its whole-design top
-(`dsp_demo_top.sv`) are in `../AN5165/HDL/clones/`.
+(`dsp_demo_top.sv`) are in `../AN5165.hdl/clones/`.
 
 ## The cores
 
@@ -41,9 +41,9 @@ of the behavioural models in `model/`. The RAM buffers of the demo and its whole
 The core stores the samples in bit-reversed order in two RAM banks split by address parity, and then
 runs 8 radix-2 stages in place at one butterfly per clock. Before each stage, it scales by 1/2 when
 any component of the input of that stage leaves the two's-complement range
-(`../AN5165/DemoHardware.md` section 7.3). Output starts 1066 clocks after the last input. The AN5165
+(`../AN5165.hdl/DemoHardware.md` section 7.3). Output starts 1066 clocks after the last input. The AN5165
 sequencer starts waiting for output 641 clocks after the last input of the FFT, because it first
-streams the other 640 FIR output words (`../AN5165/HDL/FILTER_CONTROL_FSM.sv`). The output must
+streams the other 640 FIR output words (`../AN5165.hdl/FILTER_CONTROL_FSM.sv`). The output must
 therefore start no sooner than that, and the test checks it.
 
 ### `core_fir`
@@ -52,7 +52,7 @@ therefore start no sooner than that, and the test checks it.
 |---|---|
 | `coefficient_valid_i`, `coefficient_i`, `apply_coefficients_i` | Load 64 coefficients, centre tap first, then pulse apply. |
 | `sample_valid_i`, `sample_i` | Take the samples in. |
-| `result_o` | Gives the 48-bit sum `h[t] * x[count - 46 - t]` (`../AN5165/DemoHardware.md` section 6). |
+| `result_o` | Gives the 48-bit sum `h[t] * x[count - 46 - t]` (`../AN5165.hdl/DemoHardware.md` section 6). |
 
 The core uses 64 multipliers (each pair of symmetric taps shares one) and an 8-stage pipeline that
 advances only on `sample_valid_i`. The delay line therefore keeps the samples of the previous run
@@ -70,7 +70,7 @@ mixes old and new coefficients, and the AN5165 design never reads those samples.
 | parameters `HoldingRegister`, `RxClearClocks`, `TxAcceptClocks` | Set the response timing; the defaults take 3 clocks. |
 
 The original AN5165 control logic needs the UART to respond in at least 2 clocks, and the rewrite in
-`../AN5165/HDL/` works with any response time.
+`../AN5165.hdl/` works with any response time.
 
 ## Using the cores on another FPGA
 
@@ -79,7 +79,7 @@ as the top module:
 
 - from this folder: `core_ram_sdp.sv`, `core_fft_twiddle_rom.sv`, `core_fft.sv`, `core_fir.sv`,
   `core_uart.sv`, and `compat/*.sv` except `COREUART_C0.sv` (which the demo top does not use);
-- from `../AN5165/HDL/`: `clones/dsp_demo_top.sv`, `clones/PF_BUFFERS.sv`,
+- from `../AN5165.hdl/`: `clones/dsp_demo_top.sv`, `clones/PF_BUFFERS.sv`,
   `PFSOC_DSP_FLOW_TOP.sv`, `UART_IF.sv`, `UART_BYTE_RECEIVER.sv`, `UART_BYTE_SENDER.sv` and
   `FILTER_CONTROL_FSM.sv`.
 
@@ -109,7 +109,7 @@ python test/run_core_tests.py lint     # [make lint]
 pytest test                            # [make test-all]
 ```
 
-The tests that run the whole demo on these cores are in `../AN5165/HDL/test/run_clone_tests.py`
+The tests that run the whole demo on these cores are in `../AN5165.hdl/test/run_clone_tests.py`
 (`make clone-system`, `clone-demo` and `clone-lint` in `../AN5165`).
 
 Each test shows the following:

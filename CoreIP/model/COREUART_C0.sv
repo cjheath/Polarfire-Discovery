@@ -14,7 +14,7 @@
 // the whole byte time instead, which is the most conservative behaviour.
 //
 // The response latencies of the real core are not documented, and the original
-// RTL works only if they are at least a few clocks (AN5165/HDL/README.md).
+// RTL works only if they are at least a few clocks (AN5165.hdl/README.md).
 // Two parameters set them:
 //   RxClearClocks   clock edges from the first one that sees OEN low to the
 //                   edge where RXRDY falls (1 means RXRDY falls at that edge).
@@ -24,7 +24,7 @@
 //
 // The bit time is 16 * (BAUD_VAL + 1) + 2 * BAUD_VAL_FRACTION clocks: BAUD_VAL
 // 107 and fraction 4 give 1736 clocks, 115,207 baud from a 200 MHz clock.
-// AN5165/DemoHardware.md section 2 explains the numbers. The simulation uses a small
+// AN5165.hdl/DemoHardware.md section 2 explains the numbers. The simulation uses a small
 // BAUD_VAL so a run finishes in a reasonable time.
 
 module COREUART_C0 #(

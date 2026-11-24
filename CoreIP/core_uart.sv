@@ -2,8 +2,8 @@
 //
 // This UART has COREUART's parallel (non-FIFO) interface in the configuration
 // the AN5165 design uses: 8 data bits, no parity, one stop bit, least
-// significant bit first. AN5165/DemoHardware.md section 3,
-// AN5165/HDL/UART_BYTE_RECEIVER.sv and AN5165/HDL/UART_BYTE_SENDER.sv describe
+// significant bit first. AN5165.hdl/DemoHardware.md section 3,
+// AN5165.hdl/UART_BYTE_RECEIVER.sv and AN5165.hdl/UART_BYTE_SENDER.sv describe
 // how the design uses the interface.
 //
 // Bit time
@@ -31,7 +31,7 @@
 //   tx_ready_o instead stays low until the whole byte has been sent.
 //
 // The defaults respond after 3 clocks, because the original AN5165 RTL needs
-// at least 2 (AN5165/HDL/README.md, "Problems in the original RTL").
+// at least 2 (AN5165.hdl/README.md, "Problems in the original RTL").
 
 module core_uart #(
   parameter bit          HoldingRegister = 1'b1,

@@ -1,7 +1,7 @@
 // COREFFT_C0.sv  (compatibility wrapper)
 //
 // This wrapper presents core_fft under the module and port names Libero
-// generates for CoreFFT, so AN5165/HDL/ can use it in place of
+// generates for CoreFFT, so AN5165.hdl/ can use it in place of
 // CoreIP/model/COREFFT_C0.sv.
 //
 // The design ties READ_OUTP high, and core_fft always streams its output, so
