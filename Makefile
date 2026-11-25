@@ -10,6 +10,7 @@
 #   AN5165.py/  the AN5165 demo's Python host app: driver, GUI and tests
 #   AN5165.hdl/ the AN5165 demo's gateware rewrite, the hardware spec, and Microchip's original design
 #   Libero/     what the Libero builds share: licence server, USB, Flash-wear guard (see its README.md)
+#   Linux/      Microchip's Linux image and job for the kit: fetch, write the microSD card, console
 #   CoreIP/     synthesizable clones of Microchip's CoreUART, CoreFIR and CoreFFT
 #   Lib/        portable interfaces and drivers
 #   Board/      the Discovery Kit's pins, constraints and demo

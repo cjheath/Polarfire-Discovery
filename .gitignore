@@ -40,10 +40,11 @@ obj_dir/
 AN5165.hdl/microchip/
 Board/vendor/
 
-# Libero builds, FlashPro files and the unpacked 32-bit library
+# Libero builds and FlashPro files
 AN5165.hdl/build/
 fp_job/
 fp.tcl
 fp.log
-Libero/lib32/x/
 *.log
+Linux/images/
+Linux/build/

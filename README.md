@@ -10,6 +10,7 @@ and the table below tells you which folder to open.
 | Drive the board's pre-loaded FIR and FFT demo from your computer | [`AN5165.py/`](AN5165.py/README.md) |
 | Replace the demo's gateware, or learn what its hardware does | [`AN5165.hdl/`](AN5165.hdl/README.md) and [`DemoHardware.md`](AN5165.hdl/DemoHardware.md) |
 | Build for the board with Libero on Linux, run the licence server, or program the board without wearing out its Flash | [`Libero/`](Libero/README.md) |
+| Run Linux on the board: fetch Microchip's image and job, write the microSD card, open the console | [`Linux/`](Linux/README.md) |
 | Find which FPGA ball goes to which LED, header pin or chip on the board | [`Board/`](Board/README.md) |
 | Use a PLL, a RAM, the eNVM or the MSS, or understand how the chip boots | [`PolarFire/`](PolarFire/README.md) |
 | Use a ready-made interface or driver (LEDs, buttons, SPI, I2C, MDIO, the PHY's EEPROM, the Raspberry Pi header, mikroBUS) | [`Lib/`](Lib/README.md) |
@@ -36,6 +37,8 @@ and the table below tells you which folder to open.
 - The `Libero/` folder holds what every Libero build here shares on Linux: how to install Libero and
   its IP cores, how to run the licence server, the USB set-up for the programmer, and the guard that
   stops you wasting the board's programming cycles.
+- The `Linux/` folder fetches Microchip's prebuilt Linux image and FPGA job for the kit, writes the
+  microSD card, and opens the serial console.
 - The `tools/` folder holds what several folders share: the Verilator test helper and a PDF text
   extractor.
 
@@ -57,7 +60,7 @@ because the package is version 4. The header of the top-level `Makefile` lists t
 
 ## Building for the board
 
-Libero SoC (2025.2) runs on Linux, and you can drive it without its GUI. `Libero/README.md` takes you
+Libero SoC (2026.1) runs on Linux, and you can drive it without its GUI. `Libero/README.md` takes you
 through installing it and its IP cores, setting up the licence server, and the USB access that the
 programmer needs. Then, in `AN5165.hdl/`:
 

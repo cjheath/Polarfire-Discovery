@@ -163,8 +163,8 @@ Microchip's design with Libero, to compare with your own.
 
 The build copy exists because Libero fails on long paths, and because the one change it makes
 (`PFSOC_INIT_MONITOR` 1.0.307 to 1.0.309 in `common.tcl`, which Libero 2025.2 rejects) must not touch the
-files you fetched. Everything that Libero needs (its install, the IP cores, the licence server, a display, a
-32-bit library and USB access) is in `../Libero/README.md`; run `make libero-check` to see what is missing.
+files you fetched. Everything that Libero needs (its install, the IP cores, the licence server, a display and
+USB access) is in `../Libero/README.md`; run `make libero-check` to see what is missing.
 
 Microchip's I/O constraints (`microchip/.../src_constraints/io_constraints.pdc`) are an input to
 `../Board/tools/build_pin_map.py`, which merges them with the schematic and the user guide into

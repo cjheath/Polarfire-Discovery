@@ -2,8 +2,7 @@
 
 This folder holds what every design in this repository shares when you
 build it with Libero SoC on Linux, without the Libero GUI: the Make
-rules (`libero.mk`), the 32-bit library that Libero's FFT generator
-needs (`lib32/`), and this page. The page explains why each step exists,
+rules (`libero.mk`) and this page. The page explains why each step exists,
 so that you can tell what has gone wrong when one fails.
 
 A directory that builds for the board includes `libero.mk`. Today that
@@ -36,7 +35,6 @@ is a lower bound. Add a line to the file for cycles you used another way.
 
 | Target | What it does | Wears the board? |
 |---|---|---|
-| `make lib32` | Unpacks the 32-bit `libpng12` into `lib32/x` | no |
 | `make libero-check` | Tests Libero, the IP vault, the licences and the display | no |
 | `make license-start` | Starts the licence server if it is not running | no |
 | `make ledger` | Shows the programming cycles recorded for each board | no |
@@ -59,7 +57,7 @@ commands.
 | `git`, `curl`, `unzip` | Clone the repository; fetch Microchip's files | `sudo apt install git curl unzip` |
 
 Microchip ships its required-package list as
-`/usr/local/microchip/Libero_SoC_2025.2/req_to_install.sh`; the install
+`/usr/local/microchip/Libero_SoC_2026.1/req_to_install.sh`; the install
 log shows it run as one `apt install -y` line:
 
     sudo dpkg --add-architecture i386 && sudo apt update   # if apt cannot find :i386 packages
@@ -76,37 +74,54 @@ log shows it run as one `apt install -y` line:
       libharfbuzz-dev gcc-multilib g++-multilib
 
 `libgtk2.0-0:i386` is the one the FFT core's generator cannot start
-without. `libpng12`, which that generator also wants, is not in Ubuntu
-22.04; see "Display and 32-bit library". A machine with no desktop also
+without. A machine with no desktop also
 needs `x11-xserver-utils` (for `xset`) and a virtual display such as
 `xvfb`; neither has been tried here.
 
 ## Install Libero
 
-You install Libero yourself; this repository does not download it.
+You install Libero yourself; this repository does not download it. Microchip's download pages need
+a browser, so you fetch the installer by hand.
 
-1. Download the Libero SoC 2025.2 Linux installer from Microchip's
-   Libero page. The log of the working machine shows the offline
-   installer, `Libero_SoC_2025.2_offline_lin.bin`.
-2. Run it as root. It installs to `/usr/local/microchip/Libero_SoC_2025.2`
-   and puts shared files in `/usr/local/microchip/common`. The result is
-   about 40 GB with the IP cores.
-3. Install the packages above first, so the tools can start.
+1. Download the Libero SoC Linux offline installer from Microchip's
+   [Libero page](https://www.microchip.com/Libero). For 2026.1 it is `libero_soc_2026.1_offline_lin.zip`
+   (19 GB), and for 2025.2 it is `Libero_SoC_2025.2_offline_lin.bin`.
+2. Unpack the zip. It holds the installer and the packages it installs, including the MegaVault
+   (the IP cores): put them in one folder and keep them together.
+3. Run Microchip's installer script as root, from that folder. The script unpacks the shared
+   libraries the installer needs, `libpng15` among them, into a temporary folder:
 
-The Makefiles assume that path. Set `LIBERO_HOME` if yours differs.
+       sudo ./Libero_SoC_2026.1_offline_lin.sh --check-installer-prereqs
+       sudo ./Libero_SoC_2026.1_offline_lin.sh --accept-licenses --default-answer --confirm-command install
 
-## Install the IP cores (MegaVault)
+   Without the install options the same program opens its graphical installer, which needs a display.
+   The options come from the script's own help and have not yet been tried on a clean machine: run
+   it with `--help` if it rejects them.
+4. The result installs to `/usr/local/microchip/Libero_SoC_2026.1`, and shares
+   `/usr/local/microchip/common`. The default selection installs Libero and SmartHLS (38 GB) and leaves out the
+   IP cores (MegaVault) and the PolarFire SoC MSS Configurator: the next section adds them. You can have several versions
+   side by side: set `LIBERO_HOME` to the one you want.
+
+Run the `.sh` script, not the `.bin` file inside the zip: on Ubuntu 22.04 the `.bin` stops with
+"error while loading shared libraries: libpng15.so.15", because the system has only libpng 1.6, and
+the script supplies that library.
+
+The Makefiles use the newest `Libero_SoC_<version>` folder under `/usr/local/microchip` unless you set `LIBERO_HOME`.
+
+## Install the IP cores (MegaVault) and the MSS Configurator
 
 Libero ships without its IP cores: the FIR, FFT, UART, PLL and RAM blocks
 that designs use. Scripts ask for exact core versions, and without the
 cores every generation step fails with only "Generator ... failed". The
-cores come as the MegaVault package:
+cores come as the MegaVault package. The default installation also
+leaves out the PolarFire SoC MSS Configurator, which the reference design
+needs (Linux/README.md), so install both:
 
-    sudo /usr/local/microchip/Libero_SoC_2025.2/maintenancetool.sh \
-        --accept-licenses --default-answer --confirm-command install MegaVault
+    sudo /usr/local/microchip/Libero_SoC_2026.1/maintenancetool.sh \
+        --accept-licenses --default-answer --confirm-command install MegaVault PFSoC_MSS_Configurator
 
-This downloads about 3 GB and extracts 6 GB into
-`Libero_SoC_2025.2/MegaVault/Libero_SoC_v2025.2_MegaVault/`. Libero
+The MegaVault downloads about 4 GB and extracts 6 GB into
+`Libero_SoC_2026.1/MegaVault/Libero_SoC_v2026.1_MegaVault/`. Libero
 reads its vault from `/usr/local/microchip/common/vault` instead, and it
 writes into the vault while it generates cores, so the vault must be a
 real copy that you own. A symlink to the read-only install fails. Copy
@@ -116,12 +131,13 @@ it, keeping the executable bits (the core generators are inside it):
     cd /usr/local/microchip/common/vault
     rm -rf Data index.xml          # the empty ones Libero ships
     cp -r --no-preserve=ownership \
-        /usr/local/microchip/Libero_SoC_2025.2/MegaVault/Libero_SoC_v2025.2_MegaVault/{index.xml,Data,Components} .
+        /usr/local/microchip/Libero_SoC_2026.1/MegaVault/Libero_SoC_v2026.1_MegaVault/{index.xml,Data,Components} .
     chmod -R 755 Components Data
 
 Do not use `--no-preserve=mode`: it strips the executable bits.
-Libero can also set the vault location in its GUI (Project, then
-Vault/Repositories settings) if you prefer to point it at the MegaVault.
+The vault is shared by every installed Libero version, and a newer MegaVault holds the older cores
+too: when you install a new version, copy its vault over the existing one the same way
+(keep a copy of the old vault until a build has passed).
 
 ## Licences
 
@@ -144,10 +160,10 @@ Save the file as `/usr/local/microchip/flexlm/licenses.txt`. Edit only
 the header lines. The server line takes the host name that clients will
 use, then the MAC address and port 1702. Each daemon line takes the path
 of that daemon, which Microchip supplies under
-`/usr/local/microchip/Libero_SoC_2025.2/LicenseDaemons/` (copy
+`/usr/local/microchip/Libero_SoC_2026.1/LicenseDaemons/` (copy
 `actlmgrd`, `saltd`, `snpslmd` and `lmgrd` beside the licence file):
 
-    SERVER pf 28F0763C6092 1702
+    SERVER libero-host 0123456789AB 1702
     DAEMON actlmgrd /usr/local/microchip/flexlm/actlmgrd
     DAEMON saltd /usr/local/microchip/flexlm/saltd
     VENDOR snpslmd /usr/local/microchip/flexlm/snpslmd
@@ -162,9 +178,19 @@ Synplify and ModelSim features are all being served.
 
 ### Tell Libero where the server is
 
-`Libero_SoC/Designer/bin/libero`, the launcher script, sets
-`LM_LICENSE_FILE=1702@pf` itself, ignoring your environment. If your
-server host is not named `pf`, edit that line (it is owned by root).
+Libero reads the server from the environment variable `LM_LICENSE_FILE`, written
+`port@host`: for a server on this machine, `1702@` and the host name on your `SERVER` line. The
+Makefiles set it for you from `hostname`, and `LICENSE_HOST=<name>` changes the host. When you
+start `libero` or `FPExpress` by hand, export it first:
+
+    export LM_LICENSE_FILE=1702@libero-host
+    export SALT_LICENSE_SERVER=1702@libero-host      # ModelSim 2025.3, which Libero 2026.1 uses
+
+Without the first, Libero stops with "License Checkout Error: Cannot locate license file". Without the second, the
+simulation step fails at once with "Simulation failed" and writes no log; run `vsim -c -do "quit -f"` to see
+"Unable to find the license file ... (SALT_LICENSE_SERVER)". (Libero 2025.2's launcher
+script `Libero_SoC/Designer/bin/libero` can have the line added to it, but root owns that file, and the
+2026.1 launcher does not have it.)
 
 ### Make the server start at boot (optional)
 
@@ -196,17 +222,12 @@ feature exists" although the licence file lists it. Fix it once:
 After you stop `lmgrd`, port 1702 stays busy for about 5 minutes, and
 `lmgrd` retries until it frees. `make license-start` waits for it.
 
-## Display and 32-bit library
+## Display
 
 The FFT core's generator, `CoreFFTGenerator.exe`, is a 32-bit GTK
-program. It cannot start without an X display (`DISPLAY`), and it wants
-`libpng12.so.0`, which Ubuntu 22.04 no longer packages. This folder
-holds the Ubuntu 16.04 package for it, in `lib32/`, and:
-
-    make lib32
-
-unpacks it into `lib32/x` without installing anything. The builds put
-that directory on `LD_LIBRARY_PATH` for you. The Makefile sets
+program. It cannot start without an X display (`DISPLAY`) and the 32-bit
+libraries from the package list above. Libero 2026.1 carries the other
+libraries it needs (including libpng), so you add nothing else. The Makefile sets
 `DISPLAY=:0` unless you have set it; on a machine with no desktop, start
 a virtual display and set `DISPLAY` yourself before you build.
 
@@ -270,9 +291,9 @@ board attached the kernel's `ftdi_sio` driver claims interface 2 as
 
 | You see | The cause |
 |---|---|
-| `Generator '...' failed`, nothing else | The vault is empty, read-only, or has lost its executable bits; or there is no display. See "Install the IP cores" and "Display and 32-bit library". |
-| `Cannot find Spirit core configuration file ... PFSOC_INIT_MONITOR 1.0.307` | Libero 2025.2 rejects that version; `../AN5165.hdl/Makefile` pins 1.0.309 in its build copy. |
-| `Generator 'CoreFFT_GeneratorLinux' ... failed` | No display, or `libpng12.so.0` is missing. |
+| `Generator '...' failed`, nothing else | The vault is empty, read-only, or has lost its executable bits; or there is no display. See "Install the IP cores" and "Display". |
+| `Cannot find Spirit core configuration file ... PFSOC_INIT_MONITOR 1.0.307` | Libero 2025.2 rejects that version (2026.1 builds with 1.0.309 too); `../AN5165.hdl/Makefile` pins 1.0.309 in its build copy. |
+| `Generator 'CoreFFT_GeneratorLinux' ... failed` | No display, or a 32-bit library from the package list is missing. |
 | `Synthesis failed`, `No such feature exists`, `synplifypro_actel` | `snpslmd` is not running. See "Two traps" under Licences. |
 | `Unable to initialize gtk` | `DISPLAY` is not set. |
 

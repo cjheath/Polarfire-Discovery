@@ -132,13 +132,15 @@ $(AN5165_DF)/TCL_Scripts/script.tcl:
 # core with a newer date. The sed below makes that one change in the build copy, and the
 # fetched files stay as Microchip wrote them.
 stock-build: libero-check fetch-microchip
-	rm -rf $(STOCK_BUILD) && mkdir -p $(STOCK_BUILD)
+	@test "$(JOB)" = "$(DEFAULT_JOB)" || { echo "stock-build always makes $(DEFAULT_JOB): JOB selects a job for verify and program only"; exit 1; }
+	@test ! -e $(STOCK_BUILD) || { echo "$(STOCK_BUILD) holds an earlier build, and stock-build replaces it. To discard it: make stock-clean"; exit 1; }
+	mkdir -p $(STOCK_BUILD)
 	cp -R $(AN5165_DF)/TCL_Scripts $(STOCK_BUILD)/
 	sed 's/PFSOC_INIT_MONITORver {1.0.307}/PFSOC_INIT_MONITORver {1.0.309}/' $(AN5165_DF)/TCL_Scripts/common.tcl >$(STOCK_BUILD)/TCL_Scripts/common.tcl
 	grep -q 'PFSOC_INIT_MONITORver {1.0.309}' $(STOCK_BUILD)/TCL_Scripts/common.tcl \
 	    || { echo "common.tcl no longer pins PFSOC_INIT_MONITOR 1.0.307: update this rule"; exit 1; }
 	@echo "Building: about 12 minutes. Follow it with: tail -f $(STOCK_BUILD)/TCL_Scripts/build.out"
-	-cd $(STOCK_BUILD)/TCL_Scripts && LD_LIBRARY_PATH=$(LIB32) $(LIBERO) script:script.tcl logfile:build.log >build.out 2>&1
+	-cd $(STOCK_BUILD)/TCL_Scripts && $(LIBERO) script:script.tcl logfile:build.log >build.out 2>&1
 	@$(MAKE) --no-print-directory stock-check-build
 
 stock-check-build:
