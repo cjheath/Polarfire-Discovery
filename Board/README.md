@@ -432,6 +432,40 @@ DOCS=Board/vendor
 The build checks that every ball the guide names exists in the schematic's table (all 83 do) and
 that no ball is claimed twice (none is). `make -C Board` lists the test targets.
 
+## 8. Microchip's reference design
+
+Microchip publishes the design that the kit ships with as Tcl scripts, in a repository on GitHub
+([`polarfire-soc-discovery-kit-reference-design`](https://github.com/polarfire-soc/polarfire-soc-discovery-kit-reference-design)).
+The scripts make a Libero project with the fabric design and the constraints, and, for the base design, the MSS
+(the RISC-V side of the chip) configured for this board and the Hart Software Services (HSS) boot loader in eNVM.
+`FIR_DEMO` is the FIR filter demo that the kit's user guide calls the pre-programmed design. It is fabric only,
+with no MSS: it is Microchip's AN5165 design, so it does not boot Linux. The base design (`REF_DEMO=` empty) does.
+Other designs of that repository (I2C loopback, Mi-V soft CPU configurations) take the same steps.
+
+```
+make fetch          # clones the repository at tag v2026.10, with the documents
+make libero-check   # Libero 2026.1 or later, the MegaVault, the MSS Configurator, the licences, a display
+make ref-build      # builds FIR_DEMO in build/ref (about 15 minutes)
+make ref-job        # shows the exported job's size and checksum
+make verify         # reads the board and compares it with the job (no programming cycle)
+```
+
+- The build needs Libero 2026.1 or later, with the PolarFire SoC MSS Configurator installed
+  (`../Libero/README.md`, Install the IP cores and the MSS Configurator).
+- `make ref-build REF_DEMO= REF_HSS=yes` builds the base design, with the HSS in eNVM. The design script downloads the latest HSS
+  release when it needs the hex file; `make fetch-hss` (which that build runs) puts the hex file of the same tag in
+  place first, so the build does not depend on what "latest" is on the day. `HSS_UPDATE` fails for `FIR_DEMO`, because
+  the script writes the eNVM configuration into an `MSS` folder that only designs with an MSS have.
+- Designs with an MSS call the MSS Configurator through Tcl's `exec`, which fails when the program writes anything to stderr.
+  Microchip's launchers print `cat: /etc/redhat-release: No such file or directory` there on Ubuntu, so the build copy of the
+  script (never the fetched one) runs the configurator with `exec -ignorestderr`.
+- The script also tries to download cores that the vault already holds, and logs `Error: The command 'download_core'
+  failed`. The build goes on, and `make ref-check-build` ignores that line.
+- `make ref-build` stops if `build/ref` exists, because it replaces the build. `make ref-clean` removes it.
+- The job goes to `build/ref/job/`. `make program CONFIRM=yes` programs it after `make ref-check-build` passes,
+  and costs one of the Flash's 1000 programming cycles (`../Libero/README.md`, Protect the Flash).
+- `REF_DEMO=I2C_LOOPBACK make ref-build` selects another design of the repository.
+
 ## References
 
 Microchip publishes these documents at the following locations, which the tags above refer to.

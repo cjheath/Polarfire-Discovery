@@ -3,7 +3,8 @@
 The PolarFire SoC Discovery Kit (MPFS-DISCO-KIT) carries an MPFS095T chip in the FCSG325 package.
 This repository documents the board and the chip, provides SystemVerilog that you can reuse on any
 board, and contains a working demo with a Python host app. Each folder covers one of those topics,
-and the table below tells you which folder to open.
+and the table below tells you which folder to open. [`Acronyms.md`](Acronyms.md) says what each abbreviation
+means and where to read more.
 
 | You want to... | Go to |
 |---|---|

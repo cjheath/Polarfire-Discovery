@@ -48,3 +48,4 @@ fp.log
 *.log
 Linux/images/
 Linux/build/
+Board/build/
