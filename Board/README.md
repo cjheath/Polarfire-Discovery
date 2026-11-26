@@ -471,6 +471,42 @@ make verify         # reads the board and compares it with the job (no programmi
   `build/ref-base/job/MPFS_DISCOVERY_job.digest` match the ones in Microchip's release. The design version (0 here, 26100 in
   Microchip's job, `DESIGN_VERSION:` in the script arguments) and the eNVM contents differ.
 
+## 9. The hub design
+
+The hub is this repository's own block of fabric logic: an identity, scratch registers, a counter with a timer interrupt, and the DIP switches and
+push buttons (`../Lib/rtl/hub_regs.sv`; `../Apps/hub/README.md` has its C++ side and tests). `make ref-build REF_DEMO= REF_HSS=yes HUB=yes
+REF_BUILD=build/hub` builds the base design with the hub in it. `HUB=yes` needs the base design, so leave `REF_DEMO` empty.
+
+What the hub adds to the base design:
+
+| Part | Value |
+|---|---|
+| Register slot | APB slot 5 of FIC3, 256 bytes at `0x4000_0500` (the reference design enables slots 0 to 4) |
+| Interrupt | `MSS_INT_F2M[5]`, which is PLIC source 123 (118 plus the F2M number). The reference design ties that line to ground |
+| Inputs | `DIP1` to `DIP8`, `SWITCH1` and `SWITCH2`, the nets that the design already has. They keep their other uses: DIP1 to DIP4 and `SWITCH1` still raise `MSS_INT_F2M[6]` to `[10]`, DIP5 to DIP8 still reach the MSS GPIO, and `SWITCH2` is still the design's reset button |
+| Clock | the FIC3 clock, 50 MHz, so `COUNTER` counts 50 million a second |
+
+The build passes with timing met (the worst slack is 4.0 ns). The hub costs 316 4LUTs and 271 DFFs, which takes the design from 13,073 4LUTs to 13,389.
+The eNVM and sNVM digests of the job are the same as the base design's, so the HSS and the boot path do not change. No board has run this job yet.
+
+**How it gets into Microchip's design.** `ref-hub-patch` works on the build copy and leaves `vendor/` as Microchip wrote it. It copies the hub's SystemVerilog
+into the copy, enables slot 5 in `FIC_3_0x4000_0xxx.tcl`, removes the ground tie of `MSS_INT_F2M[5]`, and inserts the Tcl snippets of `hub/` into the three SmartDesign
+scripts that Microchip's script runs: `addrgen.tcl` (the port of slot 5), `peripherals.tcl` (the hub core and its ports) and `top.tcl` (the connections to the pins and the interrupt).
+Each insertion is checked, and the rule fails with a message if Microchip's scripts no longer look the way it expects. It is written for `REF_TAG` v2026.10.
+
+**Libero reads the HDL files in alphabetical order**, whatever order you import them in, so a module that uses a SystemVerilog interface must not need the file of
+that interface to come first. `Lib/rtl/push_button_debouncer.sv` once did, and Synplify stopped with `DE117` ("forward referencing of interface variable").
+
+### Working in the Libero GUI and headless
+
+The two ways of working share one rule: `make ref-build` writes a fresh folder, and nothing edits a project in place.
+
+- **Headless:** `make ref-build … HUB=yes` builds into `build/hub` and refuses to replace a folder that is there. `make ref-clean REF_BUILD=build/hub` is the explicit discard.
+- **GUI:** open `build/hub/src/MPFS_DISCOVERY/MPFS_DISCOVERY.prjx` in Libero. It is an ordinary project, and the hub is in its SmartDesign. You can change anything and run any step.
+- **The hub's HDL is a copy in the project.** Libero imports the files, so an edit in the GUI does not reach `Lib/rtl`, and an edit of `Lib/rtl` does not reach the project. Either edit `Lib/rtl` and rebuild
+  into a fresh folder (the tests of `../Lib/` run on the same files), or work in the GUI and do not rebuild over that folder.
+- **Programming does not care which way built the job.** `make program` and `make verify` take the job from `build/hub/job/`, or from any file with `JOB=`, so a job that you export from the GUI works the same way.
+
 ## References
 
 Microchip publishes these documents at the following locations, which the tags above refer to.

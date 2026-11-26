@@ -29,6 +29,7 @@ REF_DIR    := $(VENDOR)/discovery-kit-reference-design
 # because the design script otherwise downloads whatever release is the latest.
 REF_DEMO   ?= FIR_DEMO
 REF_HSS    ?=
+HUB        ?=
 SPACE      := $(subst ,, )
 REF_ARGS    = $(subst $(SPACE),+,$(strip $(REF_DEMO) $(if $(REF_HSS),HSS_UPDATE) VERIFY_TIMING EXPORT_FPE:$(abspath $(REF_BUILD))/job))
 REF_BUILD  ?= build/ref
@@ -40,7 +41,7 @@ DEFAULT_JOB = $(firstword $(wildcard $(REF_BUILD)/job/*.job))
 include ../Libero/libero.mk
 PROGRAM_GATE := ref-check-build
 
-.PHONY: help local-help check test-all demo owned lint pdc pdc-write all clean fetch fetch-hss ref-build ref-check-build ref-job ref-clean
+.PHONY: help local-help check test-all demo owned lint pdc pdc-write all clean fetch fetch-hss ref-build ref-hub-patch ref-check-build ref-job ref-clean
 
 help: local-help libero-help
 
@@ -59,6 +60,7 @@ local-help:
 	@echo "Microchip's reference design ($(REF_TAG)), built with Libero; the build stays out of git"
 	@echo "  make fetch-hss         download the HSS boot loader of $(REF_TAG), for REF_HSS=yes builds"
 	@echo "  make ref-build         build $(REF_DEMO) with Libero in $(REF_BUILD) and export its programming job (REF_HSS=yes adds the HSS)"
+	@echo "                         HUB=yes (with REF_DEMO= and REF_HSS=yes) adds the hub of ../Lib/rtl/hub_block.sv at 0x4000_0500"
 	@echo "  make ref-check-build   check the last build's log: flow finished, timing met, job exported"
 	@echo "  make ref-job           show the exported job's size and checksum"
 	@echo "  make ref-clean         remove $(REF_BUILD)"
@@ -122,10 +124,31 @@ ref-build: libero-check $(if $(REF_HSS),fetch-hss,fetch)
 	cp -R $(REF_DIR) $(REF_BUILD)/src
 	sed 's/exec \$$mss_config_loc/exec -ignorestderr \$$mss_config_loc/' $(REF_DIR)/$(REF_SCRIPT) >$(REF_BUILD)/src/$(REF_SCRIPT)
 	@grep -q 'exec -ignorestderr' $(REF_BUILD)/src/$(REF_SCRIPT) || { echo "$(REF_SCRIPT) no longer calls the MSS Configurator with exec: update this rule"; exit 1; }
+	$(if $(HUB),@$(MAKE) --no-print-directory ref-hub-patch)
 	@echo "Building: allow an hour. Follow it with: tail -f $(REF_BUILD)/src/build.out"
 	-cd $(REF_BUILD)/src && $(LIBERO) script:$(REF_SCRIPT) \
 	    SCRIPT_ARGS:$(REF_ARGS) logfile:build.log >build.out 2>&1
 	@$(MAKE) --no-print-directory ref-check-build
+
+# ref-hub-patch adds the hub to the base design in the build copy: the hub's SystemVerilog and Tcl snippets (hub/) go into Microchip's
+# generator scripts, which stay as Microchip wrote them in vendor/. APB slot 5 of FIC3 is enabled, the hub takes it, and its interrupt
+# takes MSS_INT_F2M[5]. Each insertion lands before the line that ends each script, and the check at the end fails if a script changed.
+HUB_RTL  := apb_if.sv dip_switch_if.sv push_button_if.sv dip_switch_reader.sv push_button_debouncer.sv hub_regs.sv hub_block.sv
+HUB_COMP  = $(REF_BUILD)/src/script_support/components
+
+ref-hub-patch:
+	@test -z "$(REF_DEMO)" || { echo "HUB=yes adds the hub to the base design: use REF_DEMO="; exit 1; }
+	cp $(addprefix ../Lib/rtl/,$(HUB_RTL)) $(REF_BUILD)/src/script_support/hdl/
+	cat hub/hdl.tcl >>$(REF_BUILD)/src/script_support/hdl_source.tcl
+	sed -i 's/"APBSLOT5ENABLE:false"/"APBSLOT5ENABLE:true"/' $(HUB_COMP)/FIC_3_0x4000_0xxx.tcl
+	sed -i '/MSS_INT_F2M\[5:5\]} -value {GND}/d' $(HUB_COMP)/MPFS_DISCOVERY_KIT.tcl
+	for p in FIC_3_ADDRESS_GENERATION:addrgen FIC_3_PERIPHERALS:peripherals MPFS_DISCOVERY_KIT:top; do \
+	    sed -i "/^# Re-enable auto promotion of pins of type .pad.$$/i __HUB_INSERT__" $(HUB_COMP)/$${p%%:*}.tcl; \
+	    sed -i -e "/^__HUB_INSERT__$$/{r hub/$${p##*:}.tcl" -e 'd}' $(HUB_COMP)/$${p%%:*}.tcl; done
+	@grep -q '"APBSLOT5ENABLE:true"' $(HUB_COMP)/FIC_3_0x4000_0xxx.tcl && ! grep -q 'MSS_INT_F2M\[5:5\]} -value {GND}' $(HUB_COMP)/MPFS_DISCOVERY_KIT.tcl \
+	    && grep -q 'FIC_3_0x4000_05xx' $(HUB_COMP)/FIC_3_ADDRESS_GENERATION.tcl && grep -q 'HUB_0' $(HUB_COMP)/FIC_3_PERIPHERALS.tcl \
+	    && grep -q 'HUB_IRQ' $(HUB_COMP)/MPFS_DISCOVERY_KIT.tcl && ! grep -q '__HUB_INSERT__' $(HUB_COMP)/*.tcl \
+	    || { echo "Microchip's scripts no longer look as ref-hub-patch expects: update the rule and the snippets in hub/"; exit 1; }
 
 ref-check-build:
 	@test -f $(REF_BUILD)/src/build.out || { echo "No build in $(REF_BUILD): run make ref-build"; exit 1; }
