@@ -9,7 +9,8 @@ fir_out[128:384] equals the vector's window exactly.
 
 Usage: python probes/replay_corefft_golden.py [ftdi-url] [stride]
 The default port is ftdi://0x1514:0x2008/4, and a stride of N replays every
-Nth vector. The script exits 1 if any vector differs.
+Nth vector. The script exits 1 if any vector differs. It connects first, and the board accepts the connect
+request once per reset: press SW1 or power-cycle the board before each run.
 """
 
 from __future__ import annotations
@@ -42,6 +43,7 @@ def main() -> int:
     conn = open_serial(port, timeout=5.0)
     try:
         link = AN5165Link(conn)
+        link.connect()
         failures = 0
         indices = range(0, len(golden["names"]), stride)
         for i in indices:
