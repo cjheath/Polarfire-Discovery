@@ -54,3 +54,5 @@ Board/build/
 /Apps/lsram_test
 /Apps/dma_test
 /Apps/dma_dump
+/Apps/hub/hub_test
+/Apps/hub/hub.dtbo
