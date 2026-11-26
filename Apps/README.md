@@ -5,16 +5,18 @@ and copy a program to it. The programs here exercise the board's peripherals (se
 
 ## Build and run
 
-You need the board running the Buildroot image (see [`../Linux/README.md`](../Linux/README.md)) with your public key in `/root/.ssh/authorized_keys`,
-and the cross compiler that `make build-linux` in `../Linux` leaves in `build/buildroot/output/host`.
+To compile you need Docker and the build image: run `make image` in [`../Docker`](../Docker/README.md) once. To run a program you need the board
+running the Buildroot image (see [`../Linux/README.md`](../Linux/README.md)) with your public key in `/root/.ssh/authorized_keys`.
 
 ```
 make all                    # compile every program
 make run APP=lsram_test     # copy it to /tmp on the board and run it
 ```
 
-`BOARD=root@192.168.1.50` names another address, and `CROSS=` names another toolchain prefix. The compiler runs on your computer today. A Docker image
-that holds the toolchain and the build tools is planned, and `apps.mk` will run the compiler in it, so an app's Makefile will not change.
+`BOARD=root@192.168.1.50` names another address. `apps.mk` runs the compiler in a new container of the build image, as you, with the program's folder
+mounted, and Docker removes the container afterwards. `EXTRA_MOUNTS="$HOME/work/strpp:/strpp:ro"` adds folders that a program needs, such as a library
+you keep elsewhere. `TOOLCHAIN=local` uses the compiler that `make build-linux` in `../Linux` leaves in `build/buildroot/output/host` instead, and `CROSS=`
+names another toolchain's prefix.
 
 ## Write your own
 

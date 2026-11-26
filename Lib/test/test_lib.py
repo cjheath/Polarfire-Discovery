@@ -24,7 +24,7 @@ def run(*args):
     return subprocess.run([sys.executable, str(DRIVER), *args], capture_output=True, text=True, timeout=600)
 
 
-@pytest.mark.parametrize("test", ["sim", "eeprom", "apb", "headers"])
+@pytest.mark.parametrize("test", ["sim", "eeprom", "apb", "headers", "hub"])
 def test_the_simulation_passes(test):
     result = run(test)
     assert result.returncode == 0, result.stdout + result.stderr
@@ -38,7 +38,8 @@ def test_the_rtl_lints_clean():
 
 FAULTS = [("sim", "debounce"), ("sim", "dip"), ("sim", "led"), ("eeprom", "guard"), ("eeprom", "recheck"),
           ("eeprom", "page"), ("eeprom", "mode"), ("eeprom", "mux"), ("eeprom", "recovery"),
-          ("apb", "overrun"), ("headers", "spi_pins"), ("headers", "pad_order"), ("headers", "mb_i2c")]
+          ("apb", "overrun"), ("headers", "spi_pins"), ("headers", "pad_order"), ("headers", "mb_i2c"),
+          ("hub", "hub_clear"), ("hub", "hub_readonly"), ("hub", "hub_oneshot")]
 
 
 @pytest.mark.parametrize("test,fault", FAULTS)

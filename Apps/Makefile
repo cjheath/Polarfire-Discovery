@@ -7,7 +7,7 @@ PROGRAMS := lsram_test dma_test dma_dump
 
 .PHONY: help all clean
 help:
-	@echo "Example programs for the board (they need the Buildroot toolchain from ../Linux: make build-linux)"
+	@echo "Example programs for the board, compiled in a container of the build image (make image in ../Docker; TOOLCHAIN=local uses the toolchain of ../Linux instead)"
 	@echo "  make all                  compile $(PROGRAMS)"
 	@echo "  make run APP=lsram_test   copy a program to the board and run it (BOARD=$(BOARD))"
 	@echo "  make clean                remove the compiled programs"

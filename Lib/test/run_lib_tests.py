@@ -5,6 +5,7 @@
     python Lib/test/run_lib_tests.py eeprom   # phy_eeprom, mdio_master and mdio_owner_mux
     python Lib/test/run_lib_tests.py apb      # phy_eeprom_apb on the same chain
     python Lib/test/run_lib_tests.py headers  # mikroBUS and Raspberry Pi header adapters and pads
+    python Lib/test/run_lib_tests.py hub      # hub_regs, the register block of the hub
     python Lib/test/run_lib_tests.py lint     # strict lint of every module in Lib/rtl
     python Lib/test/run_lib_tests.py all
 
@@ -34,13 +35,15 @@ IO_BLOCKS = ["led_driver.sv", "dip_switch_reader.sv", "push_button_debouncer.sv"
 PHY_BLOCKS = ["mdio_master.sv", "mdio_owner_mux.sv", "phy_eeprom.sv", "phy_eeprom_apb.sv"]
 HEADER_BLOCKS = ["mikrobus_spi.sv", "mikrobus_i2c.sv", "mikrobus_uart.sv", "mikrobus_pads.sv",
                  "rpi_header_spi.sv", "rpi_header_i2c.sv", "rpi_header_uart.sv", "rpi_header_pads.sv"]
-MODULES = IO_BLOCKS + PHY_BLOCKS + HEADER_BLOCKS
+HUB_BLOCKS = ["hub_regs.sv"]
+MODULES = IO_BLOCKS + PHY_BLOCKS + HEADER_BLOCKS + HUB_BLOCKS
 
 TESTS = {
     "sim": ("io_blocks_tb", ["io_blocks_tb.sv"], IO_BLOCKS),
     "eeprom": ("phy_eeprom_tb", ["model_vsc8221_smi.sv", "phy_eeprom_tb.sv"], PHY_BLOCKS[:3]),
     "apb": ("phy_eeprom_apb_tb", ["model_vsc8221_smi.sv", "phy_eeprom_apb_tb.sv"], PHY_BLOCKS),
     "headers": ("headers_tb", ["headers_tb.sv"], HEADER_BLOCKS),
+    "hub": ("hub_regs_tb", ["hub_regs_tb.sv"], HUB_BLOCKS),
 }
 
 # Deliberate faults: name -> (test it must fail, file, text, replacement).
@@ -70,6 +73,10 @@ MUTATIONS = {
     "mb_i2c": ("headers", "mikrobus_pads.sv", "assign sda_pad_io = (socket.sda_oe && !socket.sda_o) ? 1'b0 : 1'bz;",
                "assign sda_pad_io = socket.sda_oe ? 1'b0 : 1'bz;"),
     "overrun": ("apb", "phy_eeprom_apb.sv", "          overrun_q <= 1'b1;", "          overrun_q <= 1'b0;"),
+    "hub_clear": ("hub", "hub_regs.sv", "status_d = status_d & ~apb.pwdata[3:0];", "status_d = status_d | apb.pwdata[3:0];"),
+    "hub_readonly": ("hub", "hub_regs.sv", "assign apb.pslverr = access && (!known || (apb.pwrite && !writable));",
+                     "assign apb.pslverr = access && !known;"),
+    "hub_oneshot": ("hub", "hub_regs.sv", "if (timer_match) armed_d = 1'b0;", "if (timer_match) armed_d = 1'b1;"),
 }
 
 
