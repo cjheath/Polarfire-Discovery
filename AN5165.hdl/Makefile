@@ -21,12 +21,18 @@ AN5165_DF    := $(MICROCHIP)/$(AN5165_ZIP)
 STOCK_BUILD  ?= build/stock
 DEFAULT_JOB  := $(STOCK_BUILD)/TCL_Scripts/Libero_Project/designer/top/export/top.job
 
+# REWRITE_BUILD is where Libero builds this folder's SystemVerilog, in Microchip's flow.
+REWRITE_BUILD ?= build/rewrite
+REWRITE_JOB   := $(REWRITE_BUILD)/TCL_Scripts/Libero_Project/designer/top/export/top.job
+REWRITE_SV    := Debounce.sv FILTER_CONTROL_FSM.sv UART_BYTE_RECEIVER.sv UART_BYTE_SENDER.sv UART_IF.sv PFSOC_DSP_FLOW_TOP.sv
+
 include ../Libero/libero.mk
 PROGRAM_GATE := stock-check-build
 
 .PHONY: help local-help check test-hdl test-all hdl-sim hdl-original hdl-clone hdl-lockstep hdl-fullspeed \
         hdl-lint hdl-selftest clone-system clone-demo clone-lint \
-        fetch-microchip stock-build stock-check-build stock-job stock-clean clean
+        fetch-microchip stock-build stock-check-build stock-job stock-clean \
+        rewrite-build rewrite-check-build rewrite-job rewrite-clean clean
 
 help: local-help libero-help
 
@@ -52,6 +58,13 @@ local-help:
 	@echo "  make stock-check-build   check the last build's log for success, timing and simulation"
 	@echo "  make stock-job           show the built programming job's size and checksum"
 	@echo "  make stock-clean         remove $(STOCK_BUILD) and the FlashPro files"
+	@echo ""
+	@echo "The rewrite (this folder's SystemVerilog, built with Libero in $(REWRITE_BUILD))"
+	@echo "  make rewrite-build       build it in Microchip's flow, with its vendor cores and pins (about 12 minutes)"
+	@echo "  make rewrite-check-build check the last build's log for success and timing"
+	@echo "  make rewrite-job         show the built programming job's size and checksum"
+	@echo "  make rewrite-clean       remove $(REWRITE_BUILD)"
+	@echo "  Program it with: make program JOB=$(REWRITE_JOB) CONFIRM=yes"
 	@echo ""
 
 check: hdl-lint clone-lint
@@ -154,3 +167,33 @@ stock-job:
 
 stock-clean:
 	rm -rf $(STOCK_BUILD) fp_job fp.tcl fp.log
+
+# The rewrite builds in a copy of Microchip's flow. It keeps their project settings, vendor cores,
+# pin constraints, synthesis, place and route, and job export, and replaces three things: the
+# design creation (libero/1_create_design.tcl), the board-level top (libero/top.tcl) and the
+# simulation stage (libero/3_sim_flow.tcl), plus the SystemVerilog files. The sed makes the same
+# change to common.tcl as stock-build.
+rewrite-build: libero-check fetch-microchip
+	@test ! -e $(REWRITE_BUILD) || { echo "$(REWRITE_BUILD) holds an earlier build, and rewrite-build replaces it. To discard it: make rewrite-clean"; exit 1; }
+	mkdir -p $(REWRITE_BUILD)
+	cp -R $(AN5165_DF)/TCL_Scripts $(REWRITE_BUILD)/
+	sed 's/PFSOC_INIT_MONITORver {1.0.307}/PFSOC_INIT_MONITORver {1.0.309}/' $(AN5165_DF)/TCL_Scripts/common.tcl >$(REWRITE_BUILD)/TCL_Scripts/common.tcl
+	grep -q 'PFSOC_INIT_MONITORver {1.0.309}' $(REWRITE_BUILD)/TCL_Scripts/common.tcl \
+	    || { echo "common.tcl no longer pins PFSOC_INIT_MONITOR 1.0.307: update this rule"; exit 1; }
+	cp libero/1_create_design.tcl libero/3_sim_flow.tcl $(REWRITE_BUILD)/TCL_Scripts/src/
+	cp libero/top.tcl $(REWRITE_BUILD)/TCL_Scripts/src/src_components/top.tcl
+	cp $(REWRITE_SV) $(REWRITE_BUILD)/TCL_Scripts/src/src_hdl/
+	@echo "Building: about 12 minutes. Follow it with: tail -f $(REWRITE_BUILD)/TCL_Scripts/build.out"
+	-cd $(REWRITE_BUILD)/TCL_Scripts && $(LIBERO) script:script.tcl logfile:build.log >build.out 2>&1
+	@$(MAKE) --no-print-directory rewrite-check-build
+
+rewrite-check-build:
+	@grep -q 'Full design flow passed execution' $(REWRITE_BUILD)/TCL_Scripts/build.out || { echo "FAILED: the flow did not finish; read $(REWRITE_BUILD)/TCL_Scripts/build.out"; exit 1; }
+	@grep -q 'Timing constraints have been met' $(REWRITE_BUILD)/TCL_Scripts/build.out || { echo "FAILED: timing is not met"; exit 1; }
+	@echo "Build OK: flow finished and timing met. This is not a hardware test: program it and run the host tools."
+
+rewrite-job:
+	@ls -l $(REWRITE_JOB) && $(SHA256) $(REWRITE_JOB)
+
+rewrite-clean:
+	rm -rf $(REWRITE_BUILD)

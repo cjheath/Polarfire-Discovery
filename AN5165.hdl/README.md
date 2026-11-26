@@ -173,14 +173,20 @@ have one source.
 
 ## Building for the board
 
-None of this has been built for the board or tested.
+`make rewrite-build` builds the design with Libero 2026.1 in `build/rewrite/` (about 12 minutes). It uses Microchip's flow,
+vendor cores and pin constraints, with this folder's SystemVerilog, a board-level top in `libero/top.tcl` that connects the
+renamed ports, and no Libero simulation (`make test-hdl` simulates the rewrite). The build passes with timing met and
+uses 5,055 4LUTs and 6,351 DFFs, against 5,116 and 6,331 for Microchip's design.
+The board has run it: after `make program JOB=build/rewrite/TCL_Scripts/Libero_Project/designer/top/export/top.job CONFIRM=yes`
+and a passing `make verify` with the same `JOB=`, `make hw-run` in `../AN5165.py` ended with `OK (hardware): FIR (from sample 173)
+and FFT match the software reference model` for the low-pass filter. The GUI works with it, and `make hw-replay` in `../AN5165.py` matched all 303 golden CoreFFT vectors exactly. The other filters have not run on it.
 
 - The design replaces `PFSOC_DSP_FLOW_TOP`. The file `PFSOC_DSP_FLOW_TOP.sv` instantiates the vendor
   cores by name, so in Libero you leave out `model/` and use the generated cores.
 - The files are SystemVerilog (`.sv`), and the shipped `script.tcl` creates a Verilog project
   (`-hdl "VERILOG"`). Whether Libero needs another setting to read `.sv` files, and which of the
   language features used here its Synplify synthesis accepts, are unknown.
-- The SmartDesign `top.tcl` provides the board-level `top`, and this folder does not rewrite it. It
+- The SmartDesign `libero/top.tcl` provides the board-level `top`, with the same connections as Microchip's. It
   connects `REF_CLK_0` through `CLKINT` to `PF_CCC_C0`; `OUT0_FABCLK_0` (200 MHz) to the clock of
   `CORERESET_PF_C0`, `COREUART_C0`, `Debounce` and `PFSOC_DSP_FLOW_TOP`; `OUT1_FABCLK_0` (25 MHz) to
   `slow_clk_i`; `Debounce.press_pulse_o` through an inverter to `EXT_RST_N` of `CORERESET_PF_C0`,
