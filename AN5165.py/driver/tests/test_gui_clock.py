@@ -8,6 +8,7 @@ from an5165.gui.clock import SamplingClock
 from an5165.gui.filter_tab import FilterSettingTab
 from an5165.gui.input_tab import FilterInputTab
 from an5165.gui.main_window import MainWindow
+from an5165.gui.worker import MOCK_PORT
 from an5165.gui.output_tab import FilterOutputTab
 from an5165.protocol import N_FFT, N_FIR_OUT
 
@@ -98,4 +99,18 @@ def test_main_window_has_the_single_clock_control(qtbot):
     assert window.clock.hz == pytest.approx(250e6)
     for tab in (window.filter_tab, window.input_tab, window.output_tab):
         assert tab._clock is window.clock
+    window.close()
+
+
+def test_typed_port_is_used_instead_of_the_selected_mock(qtbot):
+    window = MainWindow()
+    qtbot.addWidget(window)
+    assert window._selected_port() == MOCK_PORT
+
+    window.port_combo.lineEdit().setText("ftdi://0x1514:0x2008/4")
+    assert window._selected_port() == "ftdi://0x1514:0x2008/4"
+    assert window._current_port_label() == "ftdi://0x1514:0x2008/4"
+
+    window.port_combo.setCurrentIndex(0)
+    assert window._selected_port() == MOCK_PORT
     window.close()

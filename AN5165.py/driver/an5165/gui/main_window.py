@@ -141,9 +141,7 @@ class MainWindow(QMainWindow):
             self.disconnect_requested.emit()
             return
 
-        port = self.port_combo.currentData()
-        if port is None:
-            port = self.port_combo.currentText().strip()
+        port = self._selected_port()
         self.connect_btn.setEnabled(False)
         self._set_status(self._display_port(port), str(BAUD), "Connecting...")
         self.connect_requested.emit(port)
@@ -197,11 +195,16 @@ class MainWindow(QMainWindow):
 
     # -- helpers -----------------------------------------------------------
 
+    def _selected_port(self) -> str:
+        """Returns the port to connect to: the listed item you picked, or else the text you typed."""
+        index = self.port_combo.currentIndex()
+        text = self.port_combo.currentText().strip()
+        if index >= 0 and text == self.port_combo.itemText(index):
+            return self.port_combo.itemData(index)
+        return text
+
     def _current_port_label(self) -> str:
-        port = self.port_combo.currentData()
-        if port is None:
-            port = self.port_combo.currentText().strip()
-        return self._display_port(port)
+        return self._display_port(self._selected_port())
 
     @staticmethod
     def _display_port(port: str) -> str:
