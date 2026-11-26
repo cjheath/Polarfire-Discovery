@@ -1,0 +1,26 @@
+# Added to Microchip's mpfs_discovery_kit_defconfig when Buildroot runs in a container (BUILD_IN=docker): the tools that bring-up of the
+# board needed or would have used, no ccache (the build tree is discarded with its container), a larger root file system image, and an
+# overlay of this folder that lets the board boot when the check of the root file system fails.
+# BR2_CCACHE is not set
+BR2_TARGET_ROOTFS_EXT2_SIZE="512M"
+# Debugging: a gdb server, open files, processes, an editor and a way to copy files. strace is not here: the strace that this
+# Buildroot release ships (6.13) does not compile against the kernel headers of Microchip's kernel (6.18).
+BR2_PACKAGE_GDB=y
+BR2_PACKAGE_GDB_SERVER=y
+# BR2_PACKAGE_GDB_DEBUGGER is not set
+BR2_PACKAGE_LSOF=y
+BR2_PACKAGE_HTOP=y
+BR2_PACKAGE_NANO=y
+BR2_PACKAGE_RSYNC=y
+# Hardware: GPIO lines, SPI, USB, and the device tree compiler (for the overlays that Board/ describes)
+BR2_PACKAGE_LIBGPIOD=y
+BR2_PACKAGE_LIBGPIOD_TOOLS=y
+BR2_PACKAGE_SPI_TOOLS=y
+BR2_PACKAGE_USBUTILS=y
+BR2_PACKAGE_DTC=y
+BR2_PACKAGE_DTC_PROGRAMS=y
+# Network
+BR2_PACKAGE_ETHTOOL=y
+BR2_PACKAGE_TCPDUMP=y
+BR2_PACKAGE_IPERF3=y
+BR2_ROOTFS_OVERLAY="$(BR2_EXTERNAL_MCHP_PATH)/board/microchip/mpfs_discovery_kit/rootfs-overlay/ $(BR2_EXTERNAL_MCHP_PATH)/board/microchip/mpfs_discovery_kit/systemd-overlay/ /linux/rootfs-overlay"

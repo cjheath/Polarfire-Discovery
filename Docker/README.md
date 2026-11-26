@@ -55,6 +55,12 @@ make hello EXTRA_MOUNTS="$HOME/work/strpp:/strpp:ro"
 
 `make shell` here opens a shell in a new container, for trying commands.
 
+## Build Linux in a container
+
+`make build-linux LINUX=built` in `../Linux` runs Buildroot in a container of this image, with the compiler in `/opt/sdk`, so the first 25 minutes of a Buildroot build, the compiler, are not built again.
+The Buildroot tree lives inside the container. The downloads go to `Linux/build/downloads` and the results to `Linux/images/built`, both folders on your computer. When you have checked
+the result, `make discard-linux-build` removes the container and its 15 GB. See `../Linux/README.md`.
+
 ## Platform
 
 `DOCKER_PLATFORM` is `linux/amd64`, which runs natively on an Intel or AMD computer and under Rosetta emulation on an Apple Silicon Mac. A test program compiled on both gave identical bytes.

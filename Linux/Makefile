@@ -8,6 +8,8 @@
 #                                reference design v2026.10 (Linux 6.18)
 
 include ../tools/common.mk
+include ../tools/versions.mk
+include ../Docker/docker.mk
 
 LINUX      ?= prebuilt
 IMAGES     := images
@@ -16,11 +18,20 @@ REF_REPO   := $(GITHUB)/polarfire-soc/polarfire-soc-discovery-kit-reference-desi
 
 # Buildroot (LINUX=built): Microchip's external tree on top of Buildroot's own release.
 BUILD      := build
-BR_TAG     := 2025.02.16
-BR_EXT_TAG := linux4microchip-2026.10
 BR_DIR     := $(BUILD)/buildroot
 BR_EXT     := $(abspath $(BUILD)/buildroot-external-microchip)
 BR_IMAGE   := $(BR_DIR)/output/images/sdcard.img
+
+# BUILD_IN says where make build-linux runs Buildroot. docker (the default) runs it in a container of the image that ../Docker builds, with the
+# compiler in that image, and leaves the results in $(BUILT) and the download cache in $(DOWNLOADS) (Buildroot calls it dl). host runs it on
+# this computer and builds its own compiler (README.md lists the packages that it needs).
+BUILD_IN        ?= docker
+DOWNLOADS       := $(BUILD)/downloads
+BUILT           := $(IMAGES)/built
+LINUX_CONTAINER := polarfire-discovery-linux-build
+ifeq ($(BUILD_IN),docker)
+BR_IMAGE        := $(BUILT)/sdcard.img
+endif
 
 ifeq ($(LINUX),built)
 JOB_TAG     := v2026.10
@@ -53,13 +64,14 @@ PORT ?= $(firstword $(wildcard /dev/serial/by-id/*FlashPro5*-if02-port0))
 BAUD ?= 115200
 SUDO ?= sudo
 
-.PHONY: help fetch-linux fetch-job build-linux sd ports console
+.PHONY: help fetch-linux fetch-job build-linux discard-linux-build sd ports console
 
 help:
 	@echo "Linux on the Discovery Kit (see README.md). LINUX=$(LINUX); LINUX=built selects the Buildroot image"
 	@echo "  make fetch-job      download Microchip's FPGA job (design + HSS) $(JOB_TAG) into $(JOB_DIR)/"
 	@echo "  make fetch-linux    download Microchip's prebuilt Linux image (LINUX=prebuilt) into $(IMAGES)/"
-	@echo "  make build-linux    build Linux 6.18 with Buildroot in $(BUILD)/ (LINUX=built; an hour or more)"
+	@echo "  make build-linux    build Linux 6.18 with Buildroot (LINUX=built; an hour or more): BUILD_IN=$(BUILD_IN), results in $(if $(filter docker,$(BUILD_IN)),$(BUILT)/,$(BR_DIR)/output/images/)"
+	@echo "  make discard-linux-build   remove the container that holds the build tree (BUILD_IN=docker), after you have checked the results"
 	@echo "  make sd DEVICE=/dev/sdX CONFIRM=yes   write the image to a removable microSD card (erases it)"
 	@echo "  make ports          list the board's serial ports"
 	@echo "  make console        open the Linux console ($(BAUD) baud) on PORT"
@@ -90,6 +102,29 @@ $(IMAGES)/$(WIC).gz:
 	mv $@.part $@
 endif
 
+ifeq ($(BUILD_IN),docker)
+# The container idles (sleep infinity) and each make build-linux runs the build steps in it with docker exec, in /tmp/build inside its own
+# file system. A stopped or changed build resumes with make build-linux, because the steps check what is done, and you can look inside with
+# docker exec -it. make discard-linux-build removes the container and its 15 GB.
+# Microchip's defconfig, development.fragment and external-toolchain.fragment are joined (a later line wins), and BR2_DL_DIR points at /downloads.
+CONTAINER_BUILD = set -e; mkdir -p /tmp/build; cd /tmp/build; \
+    test -d buildroot || git clone -q --depth 1 -b $$BR_TAG https://gitlab.com/buildroot.org/buildroot.git buildroot; \
+    test -d external || git clone -q --depth 1 -b $$BR_EXT_TAG https://github.com/linux4microchip/buildroot-external-microchip.git external; \
+    cat external/configs/mpfs_discovery_kit_defconfig /linux/development.fragment /linux/external-toolchain.fragment >combined_defconfig; \
+    echo BR2_DL_DIR=\"/downloads\" >>combined_defconfig; \
+    cd buildroot; make BR2_EXTERNAL=/tmp/build/external BR2_DEFCONFIG=/tmp/build/combined_defconfig defconfig; make; \
+    cd output/images; cp sdcard.img sdcard.img.bmap Image mpfs_discovery_kit.itb payload.bin /results/; cp ../../.config /results/buildroot.config
+
+build-linux:
+	@docker image inspect $(DOCKER_IMAGE):latest >/dev/null 2>&1 || { echo "No image $(DOCKER_IMAGE): run make image in ../Docker, or use BUILD_IN=host"; exit 1; }
+	mkdir -p $(DOWNLOADS) $(BUILT)
+	@docker container inspect $(LINUX_CONTAINER) >/dev/null 2>&1 || docker run -d --name $(LINUX_CONTAINER) --platform $(DOCKER_PLATFORM) -u $$(id -u):$$(id -g) \
+	    -v "$(abspath $(DOWNLOADS))":/downloads -v "$(abspath $(BUILT))":/results -v "$(CURDIR)":/linux:ro \
+	    $(DOCKER_IMAGE):latest sleep infinity >/dev/null
+	@docker start $(LINUX_CONTAINER) >/dev/null
+	docker exec -e BR_TAG=$(BR_TAG) -e BR_EXT_TAG=$(BR_EXT_TAG) $(LINUX_CONTAINER) sh -c '$(CONTAINER_BUILD)'
+	@ls -l $(BR_IMAGE)
+else
 # build-linux clones the two trees at their tags, then configures and builds. Buildroot downloads
 # the kernel and every package it needs, so it needs the network, about 20 GB of disk and an hour
 # or more. README.md lists the Ubuntu packages it needs. PYTHON is unset for Buildroot's own tools, and WGETRC
@@ -100,6 +135,10 @@ build-linux:
 	touch $(BUILD)/wgetrc
 	cd $(BR_DIR) && env -u PYTHON WGETRC=$(abspath $(BUILD))/wgetrc $(MAKE) BR2_EXTERNAL=$(BR_EXT) mpfs_discovery_kit_defconfig && env -u PYTHON WGETRC=$(abspath $(BUILD))/wgetrc $(MAKE)
 	@ls -l $(BR_IMAGE)
+endif
+
+discard-linux-build:
+	docker rm -f $(LINUX_CONTAINER)
 
 $(BR_IMAGE):
 	@echo "No $(BR_IMAGE): run make build-linux first"; exit 1

@@ -59,14 +59,44 @@ make console
 Microchip's prebuilt image is Linux 6.6 (March 2025), the last release of its Yocto project, which
 is now archived. Microchip's current Linux is the `linux4microchip-2026.10` Buildroot release
 (Linux 6.18). It has a configuration for this board, `mpfs_discovery_kit_defconfig`, and no
-prebuilt image, so you build it. Add `LINUX=built` to select it:
+prebuilt image, so you build it. Add `LINUX=built` to select it.
+
+### In a container (the default)
+
+You need Docker and the build image: run `make image` once in [`../Docker`](../Docker/README.md). Then:
+
+```
+make build-linux LINUX=built         # 40 minutes to an hour, about 15 GB of disk
+make sd DEVICE=/dev/sdX CONFIRM=yes LINUX=built
+```
+
+Buildroot runs in a container of the image, with the compiler that the image already holds, so it does not build a compiler first. The results land in
+`images/built/` (`sdcard.img`, its `.bmap`, the kernel `Image`, the boot image `mpfs_discovery_kit.itb`, the HSS payload `payload.bin`, and Buildroot's
+`buildroot.config`), and the downloaded sources land in `build/downloads` (Buildroot calls that folder `dl`). The build tree stays inside the container, so a
+stopped or changed build continues when you run `make build-linux` again. When you have checked that the image boots, `make discard-linux-build` removes the
+container and its 15 GB.
+
+Besides Microchip's `mpfs_discovery_kit_defconfig`, the build applies two fragments from this folder:
+
+- `external-toolchain.fragment` points Buildroot at the image's compiler.
+- `development.fragment` adds tools for working on the board (`gdbserver`, `lsof`, `htop`, `nano`, `rsync`, the `libgpiod` and `spi-tools` programs, `usbutils`,
+  `dtc`, `ethtool`, `tcpdump` and `iperf3`), turns off `ccache`, makes the root file system image 512 MB, and adds `rootfs-overlay/`. The overlay stops a failed
+  check of the root file system from putting the board in Emergency Mode (see below). `strace` is missing: the version in this Buildroot release does not
+  compile against the kernel headers of Microchip's kernel.
+
+The image has not been booted on the board yet.
+
+### On your computer (`BUILD_IN=host`)
+
+`make build-linux BUILD_IN=host LINUX=built` runs Buildroot on your computer, builds its own compiler (about 25 minutes more), and leaves the results in
+`build/buildroot/output/images/`. It needs these packages, and the board has booted its result:
 
 ```
 sudo apt-get install subversion build-essential bison flex gettext libncurses5-dev texinfo \
     autoconf automake libtool mercurial git-core gperf gawk expat curl cvs libexpat-dev bzr unzip \
     bc python3-dev wget cpio rsync xxd bmap-tools libgnutls28-dev libgl1 \
     uuid-dev libssl-dev    # once, from Microchip's list, plus the two U-Boot also needs
-make build-linux                     # about 1.5 hours the first time, about 20 GB; the image is build/buildroot/output/images/sdcard.img
+make build-linux BUILD_IN=host       # about 1.5 hours the first time, about 20 GB; the image is build/buildroot/output/images/sdcard.img
 ```
 
 Then write the card (see below), and build and program the design that goes with it. This is the route that a
@@ -91,7 +121,7 @@ with `diskutil list`, check it with `diskutil info /dev/diskN` (it must say `Rem
 
 ```
 diskutil unmountDisk /dev/diskN
-sudo dd if=build/buildroot/output/images/sdcard.img of=/dev/rdiskN bs=4m
+sudo dd if=images/built/sdcard.img of=/dev/rdiskN bs=4m      # a host build: build/buildroot/output/images/sdcard.img
 diskutil eject /dev/diskN
 ```
 
