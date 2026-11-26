@@ -3,7 +3,8 @@
 //
 // A thread does the blocking read() of the device, which returns when the block's interrupt fires, and wakes waitInterrupt(). The
 // kernel keeps the interrupt off after it fires until you call enableInterrupt(), so clear the event in the block first, or it fires
-// again at once.
+// again at once. Even then, one more interrupt can arrive with no event behind it (the PLIC keeps a pending bit while the source is
+// masked and the line is still high), so check the block's own status after a wake-up, as hub::waitEvent() in hub_tests.hpp does.
 
 #pragma once
 
@@ -11,6 +12,8 @@
 #include <condition_variable>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
+#include <cstring>
 #include <mutex>
 #include <thread>
 
@@ -21,10 +24,16 @@
 
 class UioBus {
 public:
+    // Pass FromDevice as the offset to use the one that the kernel reports for the device. UIO maps whole pages, so a register block that
+    // starts at 0x40000500 appears in a map at 0x40000000, with an offset of 0x500 (/sys/class/uio/uioN/maps/map0/offset).
+    static constexpr std::uint32_t FromDevice = 0xffffffffu;
+
     // path is the device ("/dev/uio0"), offset is the byte offset of the block's registers inside the first memory map of the
     // device, and bytes is how much of the block to map.
     UioBus(const char *path, std::uint32_t offset, std::size_t bytes)
     {
+        if (offset == FromDevice)
+            offset = mapOffset(path);
         fd_ = ::open(path, O_RDWR | O_SYNC);
         if (fd_ < 0)
             return;
@@ -87,6 +96,25 @@ public:
     }
 
 private:
+    // The offset of the first memory map of /dev/uioN, from sysfs, or 0 when it cannot be read.
+    static std::uint32_t mapOffset(const char *path)
+    {
+        const char *name = std::strrchr(path, '/');
+        name = name ? name + 1 : path;
+        if (std::strncmp(name, "uio", 3) != 0)
+            return 0;
+        char file[96] = "/sys/class/uio/";
+        std::strncat(file, name, 20);
+        std::strncat(file, "/maps/map0/offset", 40);
+        const int fd = ::open(file, O_RDONLY);
+        if (fd < 0)
+            return 0;
+        char text[32] = {0};
+        const ssize_t got = ::read(fd, text, sizeof text - 1);
+        ::close(fd);
+        return got > 0 ? static_cast<std::uint32_t>(std::strtoul(text, nullptr, 0)) : 0;
+    }
+
     void readInterrupts()
     {
         for (;;) {

@@ -22,7 +22,7 @@ int main(int argc, char **argv)
             device = argv[i];
     }
 
-    UioBus bus(device, 0, hub::SlotBytes);
+    UioBus bus(device, UioBus::FromDevice, hub::SlotBytes);
     if (!bus.ok()) {
         std::printf("cannot open and map %s\n", device);
         return 2;

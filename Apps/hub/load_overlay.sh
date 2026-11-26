@@ -6,7 +6,7 @@
 set -e
 dtbo=$1
 name=${2:-hub}
-mountpoint -q /sys/kernel/config || mount -t configfs none /sys/kernel/config
+grep -q " /sys/kernel/config " /proc/mounts || mount -t configfs none /sys/kernel/config
 mkdir /sys/kernel/config/device-tree/overlays/$name
 cat "$dtbo" >/sys/kernel/config/device-tree/overlays/$name/dtbo
 echo "overlay $name: $(cat /sys/kernel/config/device-tree/overlays/$name/status)"
