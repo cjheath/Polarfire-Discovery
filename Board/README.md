@@ -465,6 +465,11 @@ make verify         # reads the board and compares it with the job (no programmi
 - The job goes to `build/ref/job/`. `make program CONFIRM=yes` programs it after `make ref-check-build` passes,
   and costs one of the Flash's 1000 programming cycles (`../Libero/README.md`, Protect the Flash).
 - `REF_DEMO=I2C_LOOPBACK make ref-build` selects another design of the repository.
+- Each design builds in its own folder when you set `REF_BUILD`, and the other targets follow it: `make ref-build REF_DEMO= REF_HSS=yes
+  REF_BUILD=build/ref-base`, then `make verify REF_BUILD=build/ref-base` or `make program REF_BUILD=build/ref-base CONFIRM=yes`.
+  Libero 2026.1 reproduces the fabric and sNVM of Microchip's prebuilt base-design job bit for bit: the digests in
+  `build/ref-base/job/MPFS_DISCOVERY_job.digest` match the ones in Microchip's release. The design version (0 here, 26100 in
+  Microchip's job, `DESIGN_VERSION:` in the script arguments) and the eNVM contents differ.
 
 ## References
 

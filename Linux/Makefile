@@ -48,7 +48,7 @@ endif
 DEFAULT_JOB := $(JOB_DIR)/MPFS_DISCOVERY.job
 include ../Libero/libero.mk
 
-# The console is the second port of the board's FlashPro5 (UART B, MMUART0).
+# The console is the second port of the board's FlashPro5 (UART C, MMUART1).
 PORT ?= $(firstword $(wildcard /dev/serial/by-id/*FlashPro5*-if02-port0))
 BAUD ?= 115200
 SUDO ?= sudo
@@ -92,11 +92,13 @@ endif
 
 # build-linux clones the two trees at their tags, then configures and builds. Buildroot downloads
 # the kernel and every package it needs, so it needs the network, about 20 GB of disk and an hour
-# or more. README.md lists the Ubuntu packages it needs. PYTHON is unset for Buildroot's own tools.
+# or more. README.md lists the Ubuntu packages it needs. PYTHON is unset for Buildroot's own tools, and WGETRC
+# points at an empty file ($(BUILD)/wgetrc), because a ~/.wgetrc that mirrors sites (convert_links) makes Buildroot's "wget -O" fail.
 build-linux:
 	test -d $(BR_EXT) || git clone -q --depth 1 -b $(BR_EXT_TAG) $(GITHUB)/linux4microchip/buildroot-external-microchip $(BR_EXT)
 	test -d $(BR_DIR) || git clone -q --depth 1 -b $(BR_TAG) https://gitlab.com/buildroot.org/buildroot.git $(BR_DIR)
-	cd $(BR_DIR) && env -u PYTHON $(MAKE) BR2_EXTERNAL=$(BR_EXT) mpfs_discovery_kit_defconfig && env -u PYTHON $(MAKE)
+	touch $(BUILD)/wgetrc
+	cd $(BR_DIR) && env -u PYTHON WGETRC=$(abspath $(BUILD))/wgetrc $(MAKE) BR2_EXTERNAL=$(BR_EXT) mpfs_discovery_kit_defconfig && env -u PYTHON WGETRC=$(abspath $(BUILD))/wgetrc $(MAKE)
 	@ls -l $(BR_IMAGE)
 
 $(BR_IMAGE):
