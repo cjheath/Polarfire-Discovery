@@ -27,6 +27,8 @@ module push_button_debouncer #(
   logic [Count-1:0] pad_first_q;
   logic [Count-1:0] pad_second_q;
   logic [Count-1:0] held_level;
+  logic [Count-1:0] pressed_vector;
+  logic [Count-1:0] press_vector;
 
   assign held_level = ActiveLow ? ~pad_second_q : pad_second_q;
 
@@ -67,8 +69,12 @@ module push_button_debouncer #(
       end
     end
 
-    assign buttons.pressed[i] = pressed_q;
-    assign buttons.press[i]   = pressed_q & ~pressed_previous_q;
+    assign pressed_vector[i] = pressed_q;
+    assign press_vector[i]   = pressed_q & ~pressed_previous_q;
   end
+
+  // The interface gets whole vectors: Libero's Synplify rejects a bit-select of an interface variable assigned in a generate loop.
+  assign buttons.pressed = pressed_vector;
+  assign buttons.press   = press_vector;
 
 endmodule

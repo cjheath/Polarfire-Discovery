@@ -24,7 +24,7 @@ def run(*args):
     return subprocess.run([sys.executable, str(DRIVER), *args], capture_output=True, text=True, timeout=600)
 
 
-@pytest.mark.parametrize("test", ["sim", "eeprom", "apb", "headers", "hub"])
+@pytest.mark.parametrize("test", ["sim", "eeprom", "apb", "headers", "hub", "block"])
 def test_the_simulation_passes(test):
     result = run(test)
     assert result.returncode == 0, result.stdout + result.stderr

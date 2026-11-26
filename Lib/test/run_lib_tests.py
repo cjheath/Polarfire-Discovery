@@ -6,6 +6,7 @@
     python Lib/test/run_lib_tests.py apb      # phy_eeprom_apb on the same chain
     python Lib/test/run_lib_tests.py headers  # mikroBUS and Raspberry Pi header adapters and pads
     python Lib/test/run_lib_tests.py hub      # hub_regs, the register block of the hub
+    python Lib/test/run_lib_tests.py block    # hub_block, the hub with its input conditioning, as Libero uses it
     python Lib/test/run_lib_tests.py lint     # strict lint of every module in Lib/rtl
     python Lib/test/run_lib_tests.py all
 
@@ -35,15 +36,17 @@ IO_BLOCKS = ["led_driver.sv", "dip_switch_reader.sv", "push_button_debouncer.sv"
 PHY_BLOCKS = ["mdio_master.sv", "mdio_owner_mux.sv", "phy_eeprom.sv", "phy_eeprom_apb.sv"]
 HEADER_BLOCKS = ["mikrobus_spi.sv", "mikrobus_i2c.sv", "mikrobus_uart.sv", "mikrobus_pads.sv",
                  "rpi_header_spi.sv", "rpi_header_i2c.sv", "rpi_header_uart.sv", "rpi_header_pads.sv"]
-HUB_BLOCKS = ["hub_regs.sv"]
-MODULES = IO_BLOCKS + PHY_BLOCKS + HEADER_BLOCKS + HUB_BLOCKS
+HUB_REGS = ["hub_regs.sv"]
+HUB_BLOCK = ["dip_switch_reader.sv", "push_button_debouncer.sv", "hub_regs.sv", "hub_block.sv"]
+MODULES = IO_BLOCKS + PHY_BLOCKS + HEADER_BLOCKS + ["hub_regs.sv", "hub_block.sv"]
 
 TESTS = {
     "sim": ("io_blocks_tb", ["io_blocks_tb.sv"], IO_BLOCKS),
     "eeprom": ("phy_eeprom_tb", ["model_vsc8221_smi.sv", "phy_eeprom_tb.sv"], PHY_BLOCKS[:3]),
     "apb": ("phy_eeprom_apb_tb", ["model_vsc8221_smi.sv", "phy_eeprom_apb_tb.sv"], PHY_BLOCKS),
     "headers": ("headers_tb", ["headers_tb.sv"], HEADER_BLOCKS),
-    "hub": ("hub_regs_tb", ["hub_regs_tb.sv"], HUB_BLOCKS),
+    "hub": ("hub_regs_tb", ["hub_regs_tb.sv"], HUB_REGS),
+    "block": ("hub_block_tb", ["hub_block_tb.sv"], HUB_BLOCK),
 }
 
 # Deliberate faults: name -> (test it must fail, file, text, replacement).

@@ -5,7 +5,7 @@ include ../tools/common.mk
 
 LIB_DRIVER := $(PYTHON) test/run_lib_tests.py
 
-.PHONY: help check test-all sim eeprom apb headers hub lint all selftest clean
+.PHONY: help check test-all sim eeprom apb headers hub block lint all selftest clean
 
 help:
 	@echo "  make check      strict lint of every module (a few seconds)"
@@ -15,6 +15,7 @@ help:
 	@echo "  make apb        the EEPROM driver's APB registers"
 	@echo "  make headers    mikroBUS and Raspberry Pi header adapters and pads"
 	@echo "  make hub        the hub's register block"
+	@echo "  make block      the hub with its input conditioning, as Libero uses it"
 	@echo "  make lint       strict Verilator lint"
 	@echo "  make all        all of the above"
 	@echo "  make selftest   check that the tests fail when they should (~2 min)"
@@ -39,6 +40,9 @@ headers:
 
 hub:
 	$(LIB_DRIVER) hub
+
+block:
+	$(LIB_DRIVER) block
 
 lint:
 	$(LIB_DRIVER) lint
