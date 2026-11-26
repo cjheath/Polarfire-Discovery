@@ -49,3 +49,8 @@ fp.log
 Linux/images/
 Linux/build/
 Board/build/
+
+# compiled example programs
+/Apps/lsram_test
+/Apps/dma_test
+/Apps/dma_dump
