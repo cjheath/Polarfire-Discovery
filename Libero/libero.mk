@@ -77,8 +77,9 @@ program:
 	echo "Board $(BOARD): programming cycles recorded in $(LEDGER): $$n of $(CYCLE_LIMIT) specified"; \
 	test $$n -lt $(CYCLE_WARN) || echo "WARNING: $(CYCLE_WARN) or more cycles are recorded"; \
 	test "$(FORCE)" = yes || ! tail -n 1 $(LEDGER) 2>/dev/null | grep -q $$sum || { echo "This job is already on the board (last ledger entry). Add FORCE=yes to program it again."; exit 1; }; \
-	test "$(CONFIRM)" = yes || { echo "Nothing programmed. Each run uses one programming cycle. To go ahead: make program CONFIRM=yes"; exit 1; }; \
-	$(MAKE) --no-print-directory ACTION=PROGRAM fp-run && echo "$$(date -u +%FT%TZ) $$sum $(JOB)" >> $(LEDGER)
+	test "$(CONFIRM)" = yes || { echo "Nothing programmed. Each run uses one programming cycle. To go ahead: make program CONFIRM=yes"; exit 1; }
+	$(MAKE) --no-print-directory ACTION=PROGRAM fp-run
+	echo "$$(date -u +%FT%TZ) $$($(SHA256) < $(JOB) | cut -c1-64) $(JOB)" >> $(LEDGER)
 
 # fp-run runs ACTION (VERIFY or PROGRAM) on the board with FlashPro Express; use
 # "make verify" or "make program" rather than calling it.
