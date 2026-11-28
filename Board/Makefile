@@ -30,6 +30,9 @@ REF_DIR    := $(VENDOR)/discovery-kit-reference-design
 REF_DEMO   ?= FIR_DEMO
 REF_HSS    ?=
 HUB        ?=
+DSP        ?=
+DSP_MUX    ?= yes
+DSP_STREAM ?=
 SPACE      := $(subst ,, )
 REF_ARGS    = $(subst $(SPACE),+,$(strip $(REF_DEMO) $(if $(REF_HSS),HSS_UPDATE) VERIFY_TIMING EXPORT_FPE:$(abspath $(REF_BUILD))/job))
 REF_BUILD  ?= build/ref
@@ -41,7 +44,7 @@ DEFAULT_JOB = $(firstword $(wildcard $(REF_BUILD)/job/*.job))
 include ../Libero/libero.mk
 PROGRAM_GATE := ref-check-build
 
-.PHONY: help local-help check test-all demo owned lint pdc pdc-write all clean fetch fetch-hss ref-build ref-hub-patch ref-check-build ref-job ref-clean
+.PHONY: help local-help check test-all demo owned lint pdc pdc-write all clean fetch fetch-hss ref-build ref-hub-patch ref-dsp-patch ref-check-build ref-job ref-clean
 
 help: local-help libero-help
 
@@ -61,6 +64,8 @@ local-help:
 	@echo "  make fetch-hss         download the HSS boot loader of $(REF_TAG), for REF_HSS=yes builds"
 	@echo "  make ref-build         build $(REF_DEMO) with Libero in $(REF_BUILD) and export its programming job (REF_HSS=yes adds the HSS)"
 	@echo "                         HUB=yes (with REF_DEMO= and REF_HSS=yes) adds the hub of ../Lib/rtl/hub_block.sv at 0x4000_0500"
+	@echo "                         DSP=yes (likewise) adds the DSP port at 0x4000_0600: the FIR and FFT cores, which software or the AN5165 logic owns"
+	@echo "                         (DSP_MUX=no leaves the FTDI channel D pins on MMUART_0 and the demo's UART unconnected; DSP_STREAM=yes adds the streaming FFT)"
 	@echo "  make ref-check-build   check the last build's log: flow finished, timing met, job exported"
 	@echo "  make ref-job           show the exported job's size and checksum"
 	@echo "  make ref-clean         remove $(REF_BUILD)"
@@ -125,6 +130,7 @@ ref-build: libero-check $(if $(REF_HSS),fetch-hss,fetch)
 	sed 's/exec \$$mss_config_loc/exec -ignorestderr \$$mss_config_loc/' $(REF_DIR)/$(REF_SCRIPT) >$(REF_BUILD)/src/$(REF_SCRIPT)
 	@grep -q 'exec -ignorestderr' $(REF_BUILD)/src/$(REF_SCRIPT) || { echo "$(REF_SCRIPT) no longer calls the MSS Configurator with exec: update this rule"; exit 1; }
 	$(if $(HUB),@$(MAKE) --no-print-directory ref-hub-patch)
+	$(if $(DSP),@$(MAKE) --no-print-directory ref-dsp-patch)
 	@echo "Building: allow an hour. Follow it with: tail -f $(REF_BUILD)/src/build.out"
 	-cd $(REF_BUILD)/src && $(LIBERO) script:$(REF_SCRIPT) \
 	    SCRIPT_ARGS:$(REF_ARGS) logfile:build.log >build.out 2>&1
@@ -149,6 +155,45 @@ ref-hub-patch:
 	    && grep -q 'FIC_3_0x4000_05xx' $(HUB_COMP)/FIC_3_ADDRESS_GENERATION.tcl && grep -q 'HUB_0' $(HUB_COMP)/FIC_3_PERIPHERALS.tcl \
 	    && grep -q 'HUB_IRQ' $(HUB_COMP)/MPFS_DISCOVERY_KIT.tcl && ! grep -q '__HUB_INSERT__' $(HUB_COMP)/*.tcl \
 	    || { echo "Microchip's scripts no longer look as ref-hub-patch expects: update the rule and the snippets in hub/"; exit 1; }
+
+DSP_LIB_RTL    := apb_cdc_bridge.sv sync_fifo.sv dsp_fir_port.sv dsp_fft_port.sv dsp_sfft_port.sv dsp_access.sv
+DSP_HDL        := UART_BYTE_RECEIVER.sv UART_BYTE_SENDER.sv UART_IF.sv FILTER_CONTROL_FSM.sv PFSOC_DSP_SHARED_TOP.sv dsp_block.sv
+DSP_CORES      := PF_CCC_C0 COREFFT_C0 COREFIR_PF_C0 COREUART_C0 PF_COEF_BUF PF_FFT_IM_BUF PF_FFT_RE_BUF PF_FIR_IN_BUF PF_FIR_OUT_BUF
+AN5165_CORES   := ../AN5165.hdl/microchip/mpfs_an5165_v2024p1_df/TCL_Scripts/src/src_components
+DSP_COMP        = $(REF_BUILD)/src/script_support/dsp_components
+
+# ref-dsp-patch adds the DSP port to the base design in the build copy, as ref-hub-patch adds the hub: APB slot 6 of FIC3 (0x4000_0600),
+# the interrupt MSS_INT_F2M[16] (split from the tied-off slice [58:16]), a clock-group constraint (dsp/sdc.tcl), the FTDI channel D pins between MMUART_0 and the demo's UART, and the vendor cores of the AN5165 design
+# (their generator scripts come from its download: make -C ../AN5165.hdl fetch-microchip). The clock generator is generated as DSP_CCC.
+ref-dsp-patch:
+	@test -z "$(REF_DEMO)" || { echo "DSP=yes adds the DSP port to the base design: use REF_DEMO="; exit 1; }
+	test -d $(AN5165_CORES) || $(MAKE) -C ../AN5165.hdl fetch-microchip
+	mkdir -p $(DSP_COMP)
+	for c in $(DSP_CORES); do cp $(AN5165_CORES)/$$c.tcl $(DSP_COMP)/; done
+	sed -i 's/PF_CCC_C0/DSP_CCC/g' $(DSP_COMP)/PF_CCC_C0.tcl
+	mv $(DSP_COMP)/PF_CCC_C0.tcl $(DSP_COMP)/DSP_CCC.tcl
+	cp $(addprefix ../Lib/rtl/,$(DSP_LIB_RTL)) $(addprefix ../AN5165.hdl/,$(DSP_HDL)) $(REF_BUILD)/src/script_support/hdl/
+	$(if $(filter no,$(DSP_MUX)),sed -i "s/parameter bit UartMux = 1'b1/parameter bit UartMux = 1'b0/" $(REF_BUILD)/src/script_support/hdl/dsp_block.sv)
+	$(if $(DSP_STREAM),cp ../AN5165.hdl/libero/COREFFT_S0.tcl $(DSP_COMP)/)
+	$(if $(DSP_STREAM),sed -i "s/parameter bit StreamFft = 1'b0/parameter bit StreamFft = 1'b1/" $(REF_BUILD)/src/script_support/hdl/dsp_block.sv)
+	cat dsp/hdl.tcl >>$(REF_BUILD)/src/script_support/hdl_source.tcl
+	$(if $(DSP_STREAM),sed -i 's/{DSP_CCC COREFFT_C0 /{DSP_CCC COREFFT_C0 COREFFT_S0 /' $(REF_BUILD)/src/script_support/hdl_source.tcl)
+	sed -i 's/"APBSLOT6ENABLE:false"/"APBSLOT6ENABLE:true"/' $(HUB_COMP)/FIC_3_0x4000_0xxx.tcl
+	sed -i 's/MSS_INT_F2M\[58:16\]} -value {GND}/MSS_INT_F2M[58:17]} -value {GND}/' $(HUB_COMP)/MPFS_DISCOVERY_KIT.tcl
+	sed -i 's/^\(sd_create_pin_slices .*\)-pin_slices {\[58:16\]}$$/\1-pin_slices {[16:16]}\n\1-pin_slices {[58:17]}/' $(HUB_COMP)/MPFS_DISCOVERY_KIT.tcl
+	sed -i -e '/"FTDI_UART_D_RXD" "MSS_WRAPPER_0:MMUART_0_TXD_M2F"/d' -e '/"FTDI_UART_D_TXD" "MSS_WRAPPER_0:MMUART_0_RXD_F2M"/d' $(HUB_COMP)/MPFS_DISCOVERY_KIT.tcl
+	for p in FIC_3_ADDRESS_GENERATION:addrgen FIC_3_PERIPHERALS:peripherals MPFS_DISCOVERY_KIT:top; do \
+	    sed -i "/^# Re-enable auto promotion of pins of type .pad.$$/i __DSP_INSERT__" $(HUB_COMP)/$${p%%:*}.tcl; \
+	    sed -i -e "/^__DSP_INSERT__$$/{r dsp/$${p##*:}.tcl" -e 'd}' $(HUB_COMP)/$${p%%:*}.tcl; done
+	sed -i '0,/^configure_tool \\$$/s//__DSP_INSERT__\n&/' $(REF_BUILD)/src/$(REF_SCRIPT)
+	sed -i -e '/^__DSP_INSERT__$$/{r dsp/sdc.tcl' -e 'd}' $(REF_BUILD)/src/$(REF_SCRIPT)
+	@grep -q 'dsp_sdc_file' $(REF_BUILD)/src/$(REF_SCRIPT) && ! grep -q '__DSP_INSERT__' $(REF_BUILD)/src/$(REF_SCRIPT) \
+	    && grep -q '"APBSLOT6ENABLE:true"' $(HUB_COMP)/FIC_3_0x4000_0xxx.tcl && grep -q 'MSS_INT_F2M\[58:17\]} -value {GND}' $(HUB_COMP)/MPFS_DISCOVERY_KIT.tcl \
+	    && grep -q 'pin_slices {\[16:16\]}' $(HUB_COMP)/MPFS_DISCOVERY_KIT.tcl \
+	    && ! grep -q '"FTDI_UART_D_RXD" "MSS_WRAPPER_0:MMUART_0_TXD_M2F"' $(HUB_COMP)/MPFS_DISCOVERY_KIT.tcl \
+	    && grep -q 'FIC_3_0x4000_06xx' $(HUB_COMP)/FIC_3_ADDRESS_GENERATION.tcl && grep -q 'DSP_0' $(HUB_COMP)/FIC_3_PERIPHERALS.tcl \
+	    && grep -q 'DSP_IRQ' $(HUB_COMP)/MPFS_DISCOVERY_KIT.tcl && ! grep -q '__DSP_INSERT__' $(HUB_COMP)/*.tcl \
+	    || { echo "Microchip's scripts no longer look as ref-dsp-patch expects: update the rule and the snippets in dsp/"; exit 1; }
 
 ref-check-build:
 	@test -f $(REF_BUILD)/src/build.out || { echo "No build in $(REF_BUILD): run make ref-build"; exit 1; }

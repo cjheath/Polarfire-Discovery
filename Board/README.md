@@ -507,6 +507,19 @@ The two ways of working share one rule: `make ref-build` writes a fresh folder, 
   into a fresh folder (the tests of `../Lib/` run on the same files), or work in the GUI and do not rebuild over that folder.
 - **Programming does not care which way built the job.** `make program` and `make verify` take the job from `build/hub/job/`, or from any file with `JOB=`, so a job that you export from the GUI works the same way.
 
+### The DSP port
+
+`make ref-build REF_DEMO= REF_HSS=yes HUB=yes DSP=yes REF_BUILD=build/dsp` adds the DSP port of `../AN5165.hdl/dsp_block.sv` to the base design:
+the FIR and FFT cores of the AN5165 demo (and, with the demo's logic, its UART), behind a register window at 0x4000_0600 (APB slot 6 of FIC3)
+that lets Linux take the cores (`../Apps/dsp/README.md`). The interrupt is `MSS_INT_F2M[16]` (PLIC source 134). The block makes its own
+200 MHz and 25 MHz clocks (`DSP_CCC`) from the reference pin, so it is a second clock domain beside FIC3; `dsp/sdc.tcl` puts the two in separate
+clock groups, because the port crosses with handshakes and synchronisers. The FTDI channel D pins (W21 and Y21), which the base design connects to
+MMUART_0, go through a multiplexer in the block: the demo's UART has them after reset, and MMUART_0 has them while Linux owns the cores.
+`DSP_MUX=no` leaves the pins on MMUART_0 and the demo's UART unconnected, which is the build to try if the pin change gives trouble.
+`ref-dsp-patch` follows `ref-hub-patch`: the snippets in `dsp/` go into Microchip's generator scripts before the line that ends each one, and
+the check at the end fails if a script changed. It also splits `MSS_INT_F2M[16]` off the tied-off slice `[58:16]`, and it needs the AN5165 design
+files (`make -C ../AN5165.hdl fetch-microchip`) for the scripts that generate the vendor cores.
+
 ## References
 
 Microchip publishes these documents at the following locations, which the tags above refer to.

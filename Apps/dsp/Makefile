@@ -1,9 +1,11 @@
 # Apps/dsp/Makefile builds the DSP port's test program for the board, in a container of the build image (see ../apps.mk), and runs the
 # same tests on the design's HDL in simulation. README.md explains the folder.
 #
-#   make                       compile dsp_test and the overlay dsp.dtbo for the board
+#   make                       compile dsp_test, dsp_owner and the overlay dsp.dtbo for the board
 #   make vectors               write build/dsp_vectors.bin, the test vectors (needs the repository's Python environment)
 #   make load                  copy the overlay to the board and load it (makes /dev/uioN appear)
+#   make unload                unload the overlay on the board (/dev/uioN goes away; the owner of the cores does not change)
+#   make owner STATE=demo      show (STATE=status, the default) or set the owner of the cores: demo or linux (copies dsp_owner to the board)
 #   make run-test ARGS=...     copy dsp_test and the vectors to the board and run them (ARGS="/dev/uio3 --fft 20" for another device or fewer vectors)
 #   make sim                   run the same tests on the HDL in a Verilator model (needs Verilator 5 here, and no Docker)
 #   make sim-selftest          check that those tests fail on models with deliberate faults
@@ -16,10 +18,11 @@ include ../apps.mk
 PYTHON ?= ../../.venv/bin/python
 
 .DEFAULT_GOAL := all
-.PHONY: all vectors load run-test sim sim-selftest clean
-all: dsp_test dsp.dtbo
+.PHONY: all vectors load unload owner run-test sim sim-selftest clean
+all: dsp_test dsp_owner dsp.dtbo
 
 dsp_test: dsp_test.cpp dsp.hpp dsp_tests.hpp ../hub/uio_bus.hpp
+dsp_owner: dsp_owner.cpp dsp.hpp ../hub/uio_bus.hpp
 
 # The two -W options: dtc cannot see the parent's address cells in an overlay, so it warns about a register layout that is right.
 dsp.dtbo: dsp.dtso
@@ -35,6 +38,14 @@ load: dsp.dtbo ../hub/load_overlay.sh
 	ssh $(SSH_OPTS) $(BOARD) 'cat >/tmp/dsp.dtbo' <dsp.dtbo
 	ssh $(SSH_OPTS) $(BOARD) 'cat >/tmp/load_overlay.sh' <../hub/load_overlay.sh
 	ssh $(SSH_OPTS) $(BOARD) sh /tmp/load_overlay.sh /tmp/dsp.dtbo dsp
+
+unload:
+	ssh $(SSH_OPTS) $(BOARD) rmdir /sys/kernel/config/device-tree/overlays/dsp
+
+STATE ?= status
+
+owner: dsp_owner
+	$(MAKE) run APP=dsp_owner ARGS="$(STATE)"
 
 run-test: dsp_test build/dsp_vectors.bin
 	ssh $(SSH_OPTS) $(BOARD) 'cat >/tmp/dsp_vectors.bin' <build/dsp_vectors.bin

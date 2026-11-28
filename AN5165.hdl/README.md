@@ -205,4 +205,14 @@ related to the cores' clock, lets software take the cores, stream samples in and
 A multiplexer in front of each core input picks the owner, and every change of owner resets the cores and, while software owns them,
 holds `UART_IF` and the sequencer in reset. `linux_owns_o` is high while software owns the cores. `../Lib/rtl/dsp_access.sv` and
 `../Apps/dsp/README.md` document the registers and the C++ interface, and `make sim` in `../Apps/dsp` runs the same tests on the HDL that run
-on the board. The original `PFSOC_DSP_FLOW_TOP.sv` is unchanged, and the Libero flow of this folder does not use the new module yet.
+on the board. The original `PFSOC_DSP_FLOW_TOP.sv` is unchanged, and `make rewrite-build` here does not use the new module: the shared top needs an APB
+master, which the fabric-only demo design does not have.
+
+`dsp_block.sv` wraps the shared top for the base design (`make ref-build DSP=yes` in `../Board`). It adds the clock generator `DSP_CCC` (a copy of
+this design's `PF_CCC_C0`: 200 MHz and 25 MHz from the 50 MHz reference pin), the reset for those clocks, this design's `COREUART_C0`, and a
+multiplexer that gives the FTDI channel D pins to the demo's UART while the demo owns the cores, and to the MSS's MMUART_0 while software does.
+`PFSOC_DSP_SHARED_TOP` has a parameter `StreamFft`: 1 adds `COREFFT_S0` (`libero/COREFFT_S0.tcl`), a streaming 256-point FFT that software
+uses in block 3 of the register window (`../Lib/rtl/dsp_sfft_port.sv`). `../Apps/dsp/vendor_sim` simulates the shared top with Microchip's cores in
+Libero's ModelSim. Libero 2026.1 keeps the package files of one version of a core only, so a project that holds the in-place and the streaming
+CoreFFT of the same version fails (an undefined module in the in-place core): the streaming core is generated from CoreFFT 8.1.100, and the
+in-place core stays at 8.0.107, the version of the AN5165 design.

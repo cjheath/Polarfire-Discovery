@@ -40,7 +40,7 @@ HEADER_BLOCKS = ["mikrobus_spi.sv", "mikrobus_i2c.sv", "mikrobus_uart.sv", "mikr
 HUB_REGS = ["hub_regs.sv"]
 HUB_BLOCK = ["dip_switch_reader.sv", "push_button_debouncer.sv", "hub_regs.sv", "hub_block.sv"]
 CDC_BLOCKS = ["sync_fifo.sv", "apb_cdc_bridge.sv"]
-DSP_BLOCKS = CDC_BLOCKS + ["dsp_fir_port.sv", "dsp_fft_port.sv", "dsp_access.sv"]
+DSP_BLOCKS = CDC_BLOCKS + ["dsp_fir_port.sv", "dsp_fft_port.sv", "dsp_sfft_port.sv", "dsp_access.sv"]
 MODULES = IO_BLOCKS + PHY_BLOCKS + HEADER_BLOCKS + ["hub_regs.sv", "hub_block.sv"] + DSP_BLOCKS
 
 TESTS = {
@@ -84,8 +84,10 @@ MUTATIONS = {
     "hub_readonly": ("hub", "hub_regs.sv", "assign apb.pslverr = access && (!known || (apb.pwrite && !writable));",
                      "assign apb.pslverr = access && !known;"),
     "hub_oneshot": ("hub", "hub_regs.sv", "if (timer_match) armed_d = 1'b0;", "if (timer_match) armed_d = 1'b1;"),
-    "cdc_ready": ("cdc", "apb_cdc_bridge.sv", "assign pready_o  = finished && psel_i && penable_i;",
-                  "assign pready_o  = waiting_q && psel_i && penable_i;"),
+    "cdc_ready": ("cdc", "apb_cdc_bridge.sv", "assign pready_o  = (finished || failed_now) && access_phase;",
+                  "assign pready_o  = (waiting_q || failed_now) && access_phase;"),
+    "cdc_timeout": ("cdc", "apb_cdc_bridge.sv", "wire timed_out   = waiting_q && !answered && (wait_count_q == CountBits'(TimeoutClocks));",
+                   "wire timed_out   = 1'b0;"),
     "cdc_full": ("cdc", "sync_fifo.sv", "assign full_o         = (level_q == (DepthLog2 + 1)'(Depth));",
                  "assign full_o         = (level_q == (DepthLog2 + 1)'(Depth - 1));"),
 }

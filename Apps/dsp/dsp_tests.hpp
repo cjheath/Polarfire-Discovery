@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <fstream>
@@ -23,6 +24,32 @@ struct TestOptions {
 
 // The results before this one depend on what went through the filter earlier: 127 taps and a delay of 46 samples.
 constexpr std::size_t FirSettled = 173;
+
+// The largest difference, in counts, between bins and the transform of the frames divided by StreamScale (a direct sum, which is slow and
+// does not depend on any FFT code). It checks the streaming FFT, whose bins differ from the exact ones by the rounding of the core.
+inline double streamError(const std::vector<std::int16_t>& re, const std::vector<std::int16_t>& im, const std::vector<std::int16_t>& binRe,
+                          const std::vector<std::int16_t>& binIm, std::size_t frames, bool inverse)
+{
+    const double pi = std::acos(-1.0);
+    double worst = 0;
+    for (std::size_t f = 0; f < frames; ++f) {
+        for (std::size_t k = 0; k < FftPoints; ++k) {
+            double sr = 0, si = 0;
+            for (std::size_t n = 0; n < FftPoints; ++n) {
+                const double angle = (inverse ? 2.0 : -2.0) * pi * static_cast<double>((k * n) % FftPoints) / FftPoints;
+                const double c = std::cos(angle), s = std::sin(angle);
+                const double xr = re[f * FftPoints + n], xi = im[f * FftPoints + n];
+                sr += xr * c - xi * s;
+                si += xr * s + xi * c;
+            }
+            const double er = std::fabs(binRe[f * FftPoints + k] - sr / sfft::StreamScale);
+            const double ei = std::fabs(binIm[f * FftPoints + k] - si / sfft::StreamScale);
+            if (er > worst) worst = er;
+            if (ei > worst) worst = ei;
+        }
+    }
+    return worst;
+}
 
 struct FftVector {
     std::vector<std::int16_t> window, re, im;
@@ -163,6 +190,10 @@ template <class Bus> int runTests(Bus& bus, const TestOptions& options)
         std::printf("      %u FFT vectors\n", fftCount);
         check(fft::frames(bus) == fftCount, "FRAMES counts the frames");
         check(fft::outLevel(bus) == 0, "no bin is left over");
+        const std::uint32_t compute = fftComputeClocks(bus);
+        std::printf("      the FFT took %u clock cycles for the last frame\n", compute);
+        check(compute >= 900 && compute <= 1300, "FFT_COMPUTE is between 900 and 1300 cycles");
+        check(uptime(bus) != uptime(bus), "UPTIME counts");
 
         // Three frames queued at once come out as three frames, in order.
         if (vectors.fft.size() >= 3) {
@@ -184,6 +215,54 @@ template <class Bus> int runTests(Bus& bus, const TestOptions& options)
             fft::clearIrqStatus(bus, irq::FrameDone);
             check((fft::irqStatus(bus) & irq::FrameDone) == 0, "FRAME_DONE clears when written with 1");
         }
+    }
+
+    // The streaming FFT, when the design has it: its bins match the transform, gapless frames included.
+    if (hasStreamFft(bus)) {
+        constexpr std::size_t StreamFrames = 3;
+        constexpr double Tolerance = 6.0;
+        setOwner(bus, Owner::Linux);
+        sfft::flush(bus);
+        std::uint32_t seed = 12345;
+        auto next = [&seed]() { seed = seed * 1664525u + 1013904223u; return static_cast<std::int16_t>(static_cast<std::int32_t>(seed >> 16) % 16000 - 8000); };
+        std::vector<std::int16_t> re(StreamFrames * FftPoints), im(StreamFrames * FftPoints), binRe(re.size()), binIm(re.size());
+        for (std::size_t i = 0; i < re.size(); ++i) { re[i] = next(); im[i] = next(); }
+
+        // Frames queued before RUN go in one after the other.
+        sfft::run(bus, false);
+        const bool queued = sfft::pushSamples(bus, re.data(), im.data(), re.size()) == re.size();
+        sfft::run(bus, true);
+        std::size_t got = 0;
+        for (unsigned idle = 0; queued && got < re.size() && idle < 1000000; ++idle)
+            got += sfft::pullBins(bus, binRe.data() + got, binIm.data() + got, re.size() - got);
+        check(queued && got == re.size(), "the streaming FFT puts out the bins of three frames");
+        const double error = streamError(re, im, binRe, binIm, StreamFrames, false);
+        std::printf("      the largest difference from the transform is %.1f counts\n", error);
+        check(error <= Tolerance, "the streaming FFT's bins match the transform");
+        check(sfft::frames(bus) == StreamFrames, "the streaming FFT counts three frames");
+        check(sfft::inFlight(bus) == 0, "no frame is left in the core");
+        check((sfft::irqStatus(bus) & irq::SampleOverrun) == 0 && (sfft::irqStatus(bus) & (1u << 6)) == 0, "the streaming FFT raised no error flag");
+
+        // One inverse frame.
+        sfft::flush(bus);
+        std::vector<std::int16_t> oneRe(re.begin(), re.begin() + FftPoints), oneIm(im.begin(), im.begin() + FftPoints);
+        std::vector<std::int16_t> outRe(FftPoints), outIm(FftPoints);
+        const bool inverseDone = sfft::transform(bus, oneRe.data(), oneIm.data(), outRe.data(), outIm.data(), 1, true);
+        check(inverseDone && streamError(oneRe, oneIm, outRe, outIm, 1, true) <= Tolerance, "the streaming FFT's inverse transform matches");
+
+        // A flush in the middle of a frame leaves nothing behind.
+        sfft::run(bus, false);
+        sfft::flush(bus);
+        sfft::pushSamples(bus, re.data(), im.data(), FftPoints + 44);
+        sfft::run(bus, true);
+        sfft::flush(bus);
+        for (int i = 0; i < 400; ++i) (void)sfft::status(bus);
+        check(sfft::outLevel(bus) == 0 && sfft::inFlight(bus) == 0, "a flush in the middle of a frame leaves no bins and no frame in the core");
+        std::vector<std::int16_t> twoRe(re.begin() + FftPoints, re.end()), twoIm(im.begin() + FftPoints, im.end());
+        std::vector<std::int16_t> twoOutRe(twoRe.size()), twoOutIm(twoRe.size());
+        const bool afterFlush = sfft::transform(bus, twoRe.data(), twoIm.data(), twoOutRe.data(), twoOutIm.data(), 2);
+        check(afterFlush && streamError(twoRe, twoIm, twoOutRe, twoOutIm, 2, false) <= Tolerance, "the streaming FFT works after the flush");
+        sfft::run(bus, false);
     }
 
     // The FIR stops, and loses nothing, when its results are not read.

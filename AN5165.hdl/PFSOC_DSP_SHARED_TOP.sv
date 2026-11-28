@@ -10,7 +10,8 @@
 
 module PFSOC_DSP_SHARED_TOP #(
   parameter int unsigned ClockHz       = 200_000_000,
-  parameter int unsigned FifoDepthLog2 = 10
+  parameter int unsigned FifoDepthLog2 = 10,
+  parameter bit          StreamFft     = 1'b0   // 1 adds the streaming FFT core (COREFFT_S0) at block 3 of the window
 ) (
   input  logic       clk_i,
   input  logic       slow_clk_i,          // 25 MHz clock, FFT core only
@@ -66,7 +67,10 @@ module PFSOC_DSP_SHARED_TOP #(
   logic [15:0] fft_output_real, fft_output_imaginary;
   logic        fft_output_valid, fft_output_ready, fft_buffer_ready;
 
-  dsp_access #(.ClockHz(ClockHz), .FifoDepthLog2(FifoDepthLog2)) u_access (
+  logic        sfft_start, sfft_inverse, sfft_core_ready, sfft_out_ready, sfft_out_valid, sfft_overflow;
+  logic [15:0] sfft_sample_re, sfft_sample_im, sfft_bin_re, sfft_bin_im;
+
+  dsp_access #(.ClockHz(ClockHz), .FifoDepthLog2(FifoDepthLog2), .StreamFft(StreamFft)) u_access (
     .clk_i, .rst_ni,
     .access_i(access), .write_i(write), .addr_i(addr), .wdata_i(wdata), .done_o(done), .rdata_o(rdata), .err_o(err),
     .linux_owns_o, .restart_o(restart),
@@ -76,16 +80,24 @@ module PFSOC_DSP_SHARED_TOP #(
     .fft_accepting_i(fft_buffer_ready), .fft_read_outp_o(sw_read_outp),
     .fft_out_valid_i(fft_output_valid), .fft_out_ready_i(fft_output_ready),
     .fft_bin_re_i(fft_output_real), .fft_bin_im_i(fft_output_imaginary),
+    .sfft_start_o(sfft_start), .sfft_inverse_o(sfft_inverse), .sfft_sample_re_o(sfft_sample_re), .sfft_sample_im_o(sfft_sample_im),
+    .sfft_core_ready_i(sfft_core_ready), .sfft_out_ready_i(sfft_out_ready), .sfft_out_valid_i(sfft_out_valid),
+    .sfft_bin_re_i(sfft_bin_re), .sfft_bin_im_i(sfft_bin_im), .sfft_overflow_i(sfft_overflow),
     .irq_o(dsp_irq));
 
-  // The interrupt is a level; two flip-flops bring it to the bus clock.
-  logic irq_meta_q, irq_sync_q;
+  // The interrupt is a level: a flip-flop on the cores' clock, then two on the bus clock.
+  logic irq_core_q, irq_meta_q, irq_sync_q;
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if (!rst_ni) irq_core_q <= 1'b0;
+    else         irq_core_q <= dsp_irq;
+  end
+
   always_ff @(posedge pclk_i or negedge presetn_i) begin
     if (!presetn_i) begin
       irq_meta_q <= 1'b0;
       irq_sync_q <= 1'b0;
     end else begin
-      irq_meta_q <= dsp_irq;
+      irq_meta_q <= irq_core_q;
       irq_sync_q <= irq_meta_q;
     end
   end
@@ -264,5 +276,37 @@ module PFSOC_DSP_SHARED_TOP #(
     .BUF_READY  (fft_buffer_ready),
     .PONG       (unused_fft_pong)
   );
+
+  // --------------------------------------------------------------------------
+  // The streaming FFT, which only software uses: it sits idle while the demo owns the cores.
+  // --------------------------------------------------------------------------
+  if (StreamFft) begin : g_stream
+    COREFFT_S0 u_stream_fft (
+      .CLK        (clk_i),
+      .SLOWCLK    (slow_clk_i),
+      .NGRST      (cores_reset_nq),
+      .CLKEN      (1'b1),
+      .RST        (1'b0),
+      .START      (sfft_start),
+      .INVERSE_STRM(sfft_inverse),
+      .REFRESH    (1'b0),
+      .DATAI_RE   (sfft_sample_re),
+      .DATAI_IM   (sfft_sample_im),
+      .DATAO_RE   (sfft_bin_re),
+      .DATAO_IM   (sfft_bin_im),
+      .DATAO_VALID(sfft_out_valid),
+      .OUTP_READY (sfft_out_ready),
+      .OVFLOW_FLAG(sfft_overflow),
+      .RFS        (sfft_core_ready));
+  end else begin : g_no_stream
+    assign sfft_bin_re     = '0;
+    assign sfft_bin_im     = '0;
+    assign sfft_out_valid  = 1'b0;
+    assign sfft_out_ready  = 1'b0;
+    assign sfft_overflow   = 1'b0;
+    assign sfft_core_ready = 1'b0;
+    logic unused_stream_outputs;
+    assign unused_stream_outputs = &{1'b0, sfft_start, sfft_inverse, sfft_sample_re, sfft_sample_im};
+  end
 
 endmodule

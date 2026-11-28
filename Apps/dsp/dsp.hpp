@@ -33,6 +33,9 @@ constexpr std::uint32_t Owner       = 0x0c;
 constexpr std::uint32_t IrqSummary  = 0x10;   // bit 0 FIR, bit 1 FFT
 constexpr std::uint32_t FifoDepth   = 0x14;   // words in each sample and result FIFO
 constexpr std::uint32_t Caps        = 0x18;   // bits 15 to 0 FIR taps, bits 31 to 16 FFT points
+constexpr std::uint32_t Uptime      = 0x1c;   // cycles of the cores' clock since reset (wraps)
+constexpr std::uint32_t FftCompute  = 0x20;   // cycles the last FFT frame took, from its last sample to its first bin
+constexpr std::uint32_t Features    = 0x24;   // bit 0: the streaming FFT is present
 
 namespace fir {
 constexpr std::uint32_t Base         = 0x40;
@@ -64,6 +67,22 @@ constexpr std::uint32_t IrqEnable    = Base + 0x20;
 constexpr std::uint32_t OutWatermark = Base + 0x24;
 constexpr std::uint32_t InWatermark  = Base + 0x28;
 }  // namespace fft
+
+namespace sfft {
+constexpr std::uint32_t Base         = 0xc0;
+constexpr std::uint32_t Control      = Base + 0x00;
+constexpr std::uint32_t Status       = Base + 0x04;
+constexpr std::uint32_t InLevel      = Base + 0x08;
+constexpr std::uint32_t OutLevel     = Base + 0x0c;
+constexpr std::uint32_t Frames       = Base + 0x10;
+constexpr std::uint32_t Sample       = Base + 0x14;
+constexpr std::uint32_t Result       = Base + 0x18;
+constexpr std::uint32_t IrqStatus    = Base + 0x1c;
+constexpr std::uint32_t IrqEnable    = Base + 0x20;
+constexpr std::uint32_t OutWatermark = Base + 0x24;
+constexpr std::uint32_t InWatermark  = Base + 0x28;
+constexpr std::uint32_t InFlight     = Base + 0x2c;
+}  // namespace sfft
 }  // namespace reg
 
 // Bits of Control and Status, shared by the FIR and the FFT.
@@ -71,6 +90,7 @@ namespace control {
 constexpr std::uint32_t Run   = 1u << 0;
 constexpr std::uint32_t Flush = 1u << 1;
 constexpr std::uint32_t Apply = 1u << 2;   // FIR only
+constexpr std::uint32_t Inverse = 1u << 2;   // streaming FFT only
 }  // namespace control
 
 namespace status {
@@ -101,6 +121,9 @@ template <class Bus> std::uint32_t version(Bus& bus)   { return bus.read(reg::Ve
 template <class Bus> std::uint32_t clockHz(Bus& bus)   { return bus.read(reg::ClockHz); }
 template <class Bus> std::uint32_t fifoDepth(Bus& bus) { return bus.read(reg::FifoDepth); }
 template <class Bus> std::uint32_t irqSummary(Bus& bus) { return bus.read(reg::IrqSummary); }
+template <class Bus> std::uint32_t uptime(Bus& bus)     { return bus.read(reg::Uptime); }
+template <class Bus> bool hasStreamFft(Bus& bus)        { return (bus.read(reg::Features) & 1u) != 0; }
+template <class Bus> std::uint32_t fftComputeClocks(Bus& bus) { return bus.read(reg::FftCompute); }
 
 template <class Bus> Owner owner(Bus& bus) { return static_cast<Owner>(bus.read(reg::Owner) & 1u); }
 
@@ -228,5 +251,69 @@ template <class Bus> bool transform(Bus& bus, const std::int16_t *real, std::int
 }
 
 }  // namespace fft
+
+// The streaming FFT takes samples as a continuous stream of 256-sample frames and puts out its bins in natural order. Each output bin is
+// the transform divided by StreamScale (512), so that no input overflows. Frames start when a whole frame waits in the input FIFO, and
+// they follow one another with no gap. Check hasStreamFft(bus) first: a register of an absent block is a bus error.
+namespace sfft {
+
+constexpr unsigned StreamScale = 512;
+
+template <class Bus> void flush(Bus& bus)                    { bus.write(reg::sfft::Control, control::Flush); }
+template <class Bus> void run(Bus& bus, bool on, bool inverse = false)
+{
+    bus.write(reg::sfft::Control, (on ? control::Run : 0u) | (inverse ? control::Inverse : 0u));
+}
+template <class Bus> std::uint32_t status(Bus& bus)          { return bus.read(reg::sfft::Status); }
+template <class Bus> std::uint32_t inLevel(Bus& bus)         { return bus.read(reg::sfft::InLevel); }
+template <class Bus> std::uint32_t outLevel(Bus& bus)        { return bus.read(reg::sfft::OutLevel); }
+template <class Bus> std::uint32_t frames(Bus& bus)          { return bus.read(reg::sfft::Frames); }
+template <class Bus> std::uint32_t inFlight(Bus& bus)        { return bus.read(reg::sfft::InFlight); }
+template <class Bus> std::uint32_t irqStatus(Bus& bus)       { return bus.read(reg::sfft::IrqStatus); }
+template <class Bus> void clearIrqStatus(Bus& bus, std::uint32_t bits) { bus.write(reg::sfft::IrqStatus, bits); }
+template <class Bus> void enableInterrupts(Bus& bus, std::uint32_t bits) { bus.write(reg::sfft::IrqEnable, bits); }
+template <class Bus> void setOutWatermark(Bus& bus, std::uint32_t bins)  { bus.write(reg::sfft::OutWatermark, bins); }
+template <class Bus> void setInWatermark(Bus& bus, std::uint32_t samples) { bus.write(reg::sfft::InWatermark, samples); }
+
+// Queues up to n complex samples (im may be null), as many as fit, and returns how many it queued. Queue whole frames of 256.
+template <class Bus> std::size_t pushSamples(Bus& bus, const std::int16_t *re, const std::int16_t *im, std::size_t n)
+{
+    const std::size_t room = fifoDepth(bus) - inLevel(bus);
+    const std::size_t count = n < room ? n : room;
+    for (std::size_t i = 0; i < count; ++i) {
+        const std::uint32_t imag = im ? static_cast<std::uint16_t>(im[i]) : 0u;
+        bus.write(reg::sfft::Sample, (imag << 16) | static_cast<std::uint16_t>(re[i]));
+    }
+    return count;
+}
+
+// Takes up to max bins, as many as are waiting, and returns how many it took.
+template <class Bus> std::size_t pullBins(Bus& bus, std::int16_t *re, std::int16_t *im, std::size_t max)
+{
+    const std::size_t waiting = outLevel(bus);
+    const std::size_t count = max < waiting ? max : waiting;
+    for (std::size_t i = 0; i < count; ++i) {
+        const std::uint32_t word = bus.read(reg::sfft::Result);
+        re[i] = static_cast<std::int16_t>(word & 0xffffu);
+        if (im) im[i] = static_cast<std::int16_t>(word >> 16);
+    }
+    return count;
+}
+
+// Transforms n whole frames (n times 256 complex samples, im may be null) and returns false if the core does not answer. It sets RUN
+// and leaves it set. The FIFOs hold a few frames, so n is limited to what fits.
+template <class Bus> bool transform(Bus& bus, const std::int16_t *re, const std::int16_t *im, std::int16_t *binRe, std::int16_t *binIm,
+                                    std::size_t frames, bool inverse = false)
+{
+    const std::size_t total = frames * FftPoints;
+    run(bus, true, inverse);
+    if (pushSamples(bus, re, im, total) != total) return false;
+    std::size_t got = 0;
+    for (unsigned idle = 0; got < total && idle < 1000000; ++idle)
+        got += pullBins(bus, binRe + got, binIm + got, total - got);
+    return got == total;
+}
+
+}  // namespace sfft
 
 }  // namespace dsp

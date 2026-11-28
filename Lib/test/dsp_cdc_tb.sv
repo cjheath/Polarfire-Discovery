@@ -98,6 +98,7 @@ module bridge_case #(
   logic pclk = 1'b0;
   logic clk  = 1'b0;
   logic rst_n = 1'b0;
+  logic clk_rst_n = 1'b0;   // the register clock's reset: it follows rst_n, except in the test of the timeout
   always #(PclkHalf) pclk = ~pclk;
   always #(ClkHalf)  clk  = ~clk;
 
@@ -116,7 +117,7 @@ module bridge_case #(
   apb_cdc_bridge #(.AddrBits(8)) u_dut (
     .pclk_i(pclk), .presetn_i(rst_n), .paddr_i(paddr), .psel_i(psel), .penable_i(penable), .pwrite_i(pwrite), .pwdata_i(pwdata),
     .prdata_o(prdata), .pready_o(pready), .pslverr_o(pslverr),
-    .clk_i(clk), .rst_ni(rst_n), .access_o(access), .write_o(write), .addr_o(addr), .wdata_o(wdata),
+    .clk_i(clk), .rst_ni(clk_rst_n), .access_o(access), .write_o(write), .addr_o(addr), .wdata_o(wdata),
     .done_i(done), .rdata_i(rdata), .err_i(err));
 
   // The register block: 16 words, answering a random number of clocks after the access.
@@ -127,8 +128,8 @@ module bridge_case #(
   logic [7:0]  pending_addr;
   int unsigned accesses_seen = 0;
 
-  always_ff @(posedge clk or negedge rst_n) begin
-    if (!rst_n) begin
+  always_ff @(posedge clk or negedge clk_rst_n) begin
+    if (!clk_rst_n) begin
       done <= 1'b0;
       rdata <= '0;
       err <= 1'b0;
@@ -166,7 +167,8 @@ module bridge_case #(
 
   // An APB transfer: a setup clock, then access clocks until PREADY. The master drives at a falling edge, with blocking assignments,
   // and samples PREADY a quarter of a period later, when it has settled, before the rising edge that ends the access clock.
-  task automatic transfer(input logic is_write, input logic [7:0] a, input logic [31:0] d, output logic [31:0] result, output logic failed);
+  task automatic transfer(input logic is_write, input logic [7:0] a, input logic [31:0] d, output logic [31:0] result, output logic failed,
+                          input int unsigned max_wait = 200);
     int unsigned waited;
     @(negedge pclk);
     paddr = a; pwrite = is_write; pwdata = d; psel = 1'b1; penable = 1'b0;
@@ -176,7 +178,7 @@ module bridge_case #(
     forever begin
       #(PclkHalf / 2.0);
       waited++;
-      if (waited > 200) $fatal(1, "FAIL: apb_cdc_bridge: no PREADY after %0d clocks at %0t", waited, $time);
+      if (waited > max_wait) $fatal(1, "FAIL: apb_cdc_bridge: no PREADY after %0d clocks at %0t", waited, $time);
       if (pready) begin
         result = prdata;
         failed = pslverr;
@@ -195,6 +197,7 @@ module bridge_case #(
     for (int i = 0; i < 16; i++) regs[i] = '0;
     repeat (4) @(posedge pclk);
     rst_n = 1'b1;
+    clk_rst_n = 1'b1;
     repeat (4) @(posedge pclk);
     repeat (1500) begin
       logic [31:0] got;
@@ -216,6 +219,32 @@ module bridge_case #(
       if ($urandom_range(0, 3) == 0) repeat ($urandom_range(1, 6)) @(posedge pclk);
     end
     expect_equal("every transfer reached the register block", accesses_seen, transfers);
+
+    // The register block's clock domain goes into reset: the access that waits ends with an error and zero data, accesses that follow
+    // end with an error at once, and the bridge works again when the register block is back. The access that timed out runs then.
+    begin
+      logic [31:0] got;
+      logic        failed;
+      int unsigned seen_before;
+      seen_before = accesses_seen;
+      @(negedge pclk);
+      clk_rst_n = 1'b0;
+      transfer(1'b0, 8'd3, 32'd0, got, failed, 400);
+      expect_equal("a timed-out access ends with an error", 32'(failed), 32'd1);
+      expect_equal("a timed-out access reads zero", got, 32'd0);
+      transfer(1'b1, 8'd5, 32'h1234_5678, got, failed, 20);
+      expect_equal("an access while the register block is away ends with an error at once", 32'(failed), 32'd1);
+      @(negedge clk);
+      clk_rst_n = 1'b1;
+      repeat (60) @(posedge pclk);
+      transfer(1'b1, 8'd5, 32'h0bad_cafe, got, failed);
+      expect_equal("a write after the recovery has no error", 32'(failed), 32'd0);
+      model[5] = 32'h0bad_cafe;
+      transfer(1'b0, 8'd5, 32'd0, got, failed);
+      expect_equal("the bridge reads again after the recovery", got, model[5]);
+      repeat (10) @(posedge pclk);
+      expect_equal("the late request ran once and the two later accesses ran", accesses_seen - seen_before, 3);
+    end
     done_o = 1'b1;
   end
 
