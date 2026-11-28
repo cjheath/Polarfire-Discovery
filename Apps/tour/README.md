@@ -57,4 +57,4 @@ from the board to the host. These facts came out of the tour:
 - **The SD card reads at 8.7 MB/s**, which is slow for a card in a 1.8 V slot. The card's class is not known.
 - **The watchdog has no sysfs attributes.** The tour does not open `/dev/watchdog`, because closing it can reset the board.
 - **[SPI](../../Acronyms.md#spi) cannot be tested here.** `spidev` is built as a module (`spidev.ko` is in the image) but no SPI device exists, and a loopback needs a jumper wire.
-- **Not exercised:** the [DMA](../../Acronyms.md#dma) controller (it wedged in an earlier test), the 7-segment display connector, mikroBUS, the Raspberry Pi header, the camera connector, [DDR4](../../Acronyms.md#ddr4) beyond the `udmabuf` regions, and the PHY's [EEPROM](../../Acronyms.md#eeprom).
+- **Not exercised:** the [DMA](../../Acronyms.md#dma) controller (`../dma_test.c` tests it), the 7-segment display connector, mikroBUS, the Raspberry Pi header, the camera connector, [DDR4](../../Acronyms.md#ddr4) beyond the `udmabuf` regions, and the PHY's [EEPROM](../../Acronyms.md#eeprom).

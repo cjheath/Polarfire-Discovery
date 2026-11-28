@@ -487,7 +487,7 @@ What the hub adds to the base design:
 | Clock | the FIC3 clock, 50 MHz, so `COUNTER` counts 50 million a second |
 
 The build passes with timing met (the worst slack is 4.0 ns). The hub costs 316 4LUTs and 271 DFFs, which takes the design from 13,073 4LUTs to 13,389.
-The eNVM and sNVM digests of the job are the same as the base design's, so the HSS and the boot path do not change. No board has run this job yet.
+The eNVM and sNVM digests of the job are the same as the base design's, so the HSS and the boot path do not change. The hub passes its tests on the board (`../Apps/hub/README.md`).
 
 **How it gets into Microchip's design.** `ref-hub-patch` works on the build copy and leaves `vendor/` as Microchip wrote it. It copies the hub's SystemVerilog
 into the copy, enables slot 5 in `FIC_3_0x4000_0xxx.tcl`, removes the ground tie of `MSS_INT_F2M[5]`, and inserts the Tcl snippets of `hub/` into the three [SmartDesign](../Acronyms.md#smartdesign)
@@ -495,7 +495,7 @@ scripts that Microchip's script runs: `addrgen.tcl` (the port of slot 5), `perip
 Each insertion is checked, and the rule fails with a message if Microchip's scripts no longer look the way it expects. It is written for `REF_TAG` v2026.10.
 
 **Libero reads the [HDL](../Acronyms.md#hdl) files in alphabetical order**, whatever order you import them in, so a module that uses a SystemVerilog interface must not need the file of
-that interface to come first. `Lib/rtl/push_button_debouncer.sv` once did, and Synplify stopped with `DE117` ("forward referencing of interface variable").
+that interface to come first. Synplify stops with `DE117` ("forward referencing of interface variable") when it reads a file that uses an interface before the file that declares it.
 
 ### Working in the Libero GUI and headless
 

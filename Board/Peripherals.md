@@ -39,7 +39,7 @@ The addresses are the ones software uses. A fabric block sits behind an AXI or A
 | Block | Address | Size | Bridge | Linux | Notes |
 |---|---|---|---|---|---|
 | Fabric RAM (`MSS_LSRAM`) | `0x6000_0000` | 4 KB | FIC0 | `/dev/uio0` ("fpga_lsram") | [board] reads and writes correctly: 4,096 words, four patterns; 32-bit writes 165 MB/s, reads 27.6 MB/s |
-| DMA controller (CoreAXI4DMAController 2.2.107) | `0x6001_0000` | 64 KB in the design, 4 KB mapped | FIC0 | `/dev/uio1`, interrupt via PLIC 120 | [board] one copy from DDR to the fabric RAM worked, then the controller stopped accepting starts. See below |
+| DMA controller (CoreAXI4DMAController 2.2.107) | `0x6001_0000` | 64 KB in the design, 4 KB mapped | FIC0 | `/dev/uio1`, interrupt via PLIC 120 | [board] 1000 copies in each direction, with an interrupt each, once you set `INTR_0_MASK_REG`. See below |
 | CorePWM | `0x4000_0000` | 256 B | FIC3 | `pwmchip0` | [board] present. J6's PWM pin is the output, and nothing is attached |
 | CoreGPIO (LEDs) | `0x4000_0100` | 256 B | FIC3 | not in the device tree | [ref] only |
 | CoreI2C | `0x4000_0200` | 256 B | FIC3 | `i2c-1`, interrupt via `MSS_INT_F2M[4]` | [board] bus scan found nothing; nothing is attached to the Raspberry Pi header |
@@ -111,22 +111,20 @@ CoreAXI4DMAController's registers are in its user guide, which comes with the co
 | `0x00` | `VERSION_REG` | reads `0x00020064` |
 | `0x04` | `START_OPERATION_REG` | write bit *n* to start descriptor *n* |
 | `0x10` | `INTR_0_STAT_REG` | bit 0 operation complete, bit 1 write error, bit 2 read error, bit 3 invalid descriptor |
-| `0x18` | `INTR_0_CLEAR_REG` | write 1 to clear |
+| `0x14` | `INTR_0_MASK_REG` | which events can raise the interrupt. It is 0 after reset, and nothing in Linux sets it: **write `0xF` before you start a copy** |
+| `0x18` | `INTR_0_CLEAR_REG` | write 1 to clear. It clears only events that the mask lets through |
 | `0x60` | `DESC_0_CONFIG_REG` | bit 15 valid, 14 destination ready, 13 source valid, 3:2 destination operation, 1:0 source operation (1 means incrementing) |
 | `0x64`, `0x68`, `0x6C`, `0x70` | `DESC_0_BYTE_COUNT_REG`, `SOURCE_ADDR_REG`, `DEST_ADDR_REG`, `NEXT_DESC_ADDR_REG` | |
 
-`Apps/dma_test.c to-fabric 5` copies 256 bytes from the non-cached DDR buffer into the fabric RAM five times, and `from-fabric` copies the other way. On a freshly powered board:
+`Apps/dma_test.c to-fabric 1000` copies 256 bytes from the non-cached DDR buffer into the fabric RAM 1000 times, and `from-fabric` copies the other way. Each copy ends with an interrupt: the PLIC 120 count rose by 2000 over the two runs, no data differed, and the time from the start to the program's wake-up averaged 54 µs (at most 314 µs).
 
-- Copy 1 completes: status 1 after 2 µs and the data matches.
-- Copy 2 moves its data and reports no status.
-- From copy 3 on, the controller does nothing: the descriptor keeps its value, the status stays 0 and no data moves.
+**Set `INTR_0_MASK_REG` first.** After reset it is 0, so every event is masked, and the controller's interrupt queue (its depth is a setting of the core, and one is the default) never empties: the clear register acts only on events that the mask lets through. The first copy completes. The second moves its data and reports nothing, and after that no copy moves any data, with the descriptor's configuration left at `0xE005`. `dma_test ... nomask` shows this. Writing the mask afterwards does not free the controller, but a Linux `reboot` does (a power cycle is not needed).
 
-The same happens when the copy goes from the fabric RAM to DDR, so the loop through the MSS is not the cause. Clearing only the status bits that are set, and not all four, changes nothing. The PLIC
-interrupt count for the controller stays at 0 throughout. A power cycle resets the controller, and a Linux `reboot` has not been tried. The cause is not known. The interrupt
-queue handling (the user guide says the controller pauses when an interrupt event is not cleared) and the `mss-dma-uio` driver's interrupt handling are the next things to look at.
+**The kernel clears the completion event.** The driver (`drivers/uio/uio-microchip-dma.c`, loaded as `uio_microchip_dma`) has an interrupt handler that reads `INTR_0_STAT_REG` and, if the completion bit is set, writes that bit to `INTR_0_CLEAR_REG`. The program then sees `INTR_0_STAT_REG` at 0, so wait for the interrupt and do not poll the status: `poll()` on `/dev/uio1` becomes readable at each interrupt, and `read()` returns the count of interrupts. The device has no interrupt control, so a `write()` to it fails with "Function not implemented", and the interrupt is never switched off.
+
+The handler does not clear the error events (bits 1 to 3). Set all four mask bits, and after each wake-up read the status and clear any error bits yourself, as `dma_test` does: an error event that nobody clears blocks the queue, and the handler reports it as not its own.
 
 ## What nobody has tested
 
 - Any device on either I2C bus, any use of the PWM, the CoreUART's mikroBUS pins, the fabric CoreGPIO, the 7-segment SPI, and `MMUART2` to `MMUART4`.
 - The prebuilt Yocto image, and the job Microchip publishes (`make fetch-job`).
-- More than one DMA transfer in a row.

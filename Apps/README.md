@@ -37,5 +37,5 @@ Put `myapp.c` or `myapp.cpp` beside it, and `make run APP=myapp` compiles, copie
 | `dma_test.c` | Makes the fabric [DMA](../Acronyms.md#dma) controller (`/dev/uio1`) copy 256 bytes from a non-cached [DDR](../Acronyms.md#ddr) buffer into the fabric RAM and back, and compares the data |
 | `dma_dump.c` | Prints the first 128 bytes of the DMA controller's registers |
 
-`dma_test` completes its first copy and then fails: see the DMA controller section of `../Board/Peripherals.md`. Restart the board
-before you run it again.
+`dma_test to-fabric 1000` copies 256 bytes 1000 times and waits for the interrupt of each copy. The DMA controller section of `../Board/Peripherals.md`
+explains the interrupt mask that it sets and how the kernel's driver clears the event.
