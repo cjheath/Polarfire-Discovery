@@ -345,10 +345,11 @@ through the level translator U3 [draw, sheets 7 and 10]. UARTs B and C reach MSS
 | CD0 | FTDI_UART_C_TXD | G2 | MSSIO15B2 (MMUART_4 receive) |
 | CD1 | FTDI_UART_C_RXD | H4 | MSSIO16B2 (MMUART_4 transmit) |
 
-USB interfaces 1 to 4 are the FT4232HL's channels A to D (I assume the usual order). Channel A is
-the FPGA's JTAG, B and C are the MSS UARTs in the table above, and D is the fabric UART. When the
-AN5165 design was loaded, interface 3 (C) printed a "Microchip MPFS-DISCO-KIT Test" / "DDR Memory
-Test" banner (`../AN5165.py/ReverseEngineering.txt`). Nothing in the sources says what interface 2 (B) does.
+USB interfaces 1 to 4 are the FT4232HL's channels A to D. The pin numbers on U16 confirm the order: A carries JTAG on pins 16 to 19 and 21, B has its
+transmit and receive on pins 26 and 27, C on pins 38 and 39, and D on pins 48 and 52. Channel A is the FPGA's JTAG, B and C are the MSS UARTs in the table above
+(B is MMUART_1 and C is MMUART_4), and D is the fabric UART, which the base design connects to MMUART_0. The EEPROM marks A as `D2XX`, B to D as `VCP`, and all four as the UART type.
+The AN5165 design prints a "Microchip MPFS-DISCO-KIT Test" / "DDR Memory Test" banner on interface 3 (C) (`../AN5165.py/ReverseEngineering.txt`).
+`Peripherals.md` lists the registers that route each pin, and how to read them on the board.
 
 The AN5165 programming job (read from its `header.xml` in the design files) programs
 only the fabric (erased first) and the [sNVM](../Acronyms.md#snvm). It does not touch the [eNVM](../Acronyms.md#envm), and

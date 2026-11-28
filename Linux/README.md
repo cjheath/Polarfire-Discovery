@@ -143,7 +143,7 @@ or another computer.
 ## The console
 
 `make console` opens the Linux console (`/dev/serial/by-id/…-if02-port0`, the third channel of the board's FT4232 bridge,
-[UART](../Acronyms.md#uart) C, wired to MSS MMUART1) at 115200 baud, and `make ports` lists the ports. Press Ctrl-] to leave. The
+[UART](../Acronyms.md#uart) C, wired to MSS MMUART4) at 115200 baud, and `make ports` lists the ports. Press Ctrl-] to leave. The
 FlashPro5 appears as `/dev/ttyUSB0` and belongs to the group `dialout`, so add yourself with
 `sudo usermod -aG dialout $USER` and log in again, or run `make console` with `PORT=` set to a
 port you can open.
@@ -155,9 +155,9 @@ The bridge's other channels, found by sending on each board UART and listening o
 
 | FT4232 channel | Linux sees it as | Connected to |
 |---|---|---|
-| 2 (UART B) | not bound by `ftdi_sio`; reach it with libusb | MMUART0, `ttyS0` on the board: the HSS's own messages and anything you write to it |
-| 3 (UART C) | `/dev/ttyUSB0`, `-if02-port0` | MMUART1, `ttyS1`: the Linux console |
-| 4 (UART D) | not bound; the AN5165 host tools use it | [HSIO](../Acronyms.md#hsio) bank 0 pins W21 and Y21: fabric logic only. The base design leaves them unused |
+| 2 (UART B) | not bound by `ftdi_sio`; reach it with libusb | MMUART1, `ttyS0` on the board: the HSS's own messages, and anything the board writes to it. Data that you send from the PC does not arrive (`../Board/Peripherals.md`) |
+| 3 (UART C) | `/dev/ttyUSB0`, `-if02-port0` | MMUART4, `ttyS1`: the Linux console |
+| 4 (UART D) | not bound; the AN5165 host tools use it | [HSIO](../Acronyms.md#hsio) bank 0 pins W21 and Y21: the base design connects them to MMUART0 through the fabric, and Linux's device tree has no node for it |
 
 The fabric [CoreUART](../Acronyms.md#coreuart) of the base design (`ttyCOREUART5` on the board) goes to the mikroBUS pins E14 and E15, so it does not reach the bridge.
 

@@ -59,7 +59,7 @@ endif
 DEFAULT_JOB := $(JOB_DIR)/MPFS_DISCOVERY.job
 include ../Libero/libero.mk
 
-# The console is the second port of the board's FlashPro5 (UART C, MMUART1).
+# The console is the second port of the board's FlashPro5 (UART C, MMUART4).
 PORT ?= $(firstword $(wildcard /dev/serial/by-id/*FlashPro5*-if02-port0))
 BAUD ?= 115200
 SUDO ?= sudo
