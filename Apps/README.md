@@ -5,12 +5,14 @@ and copy a program to it. The programs here exercise the board's peripherals (se
 
 ## Build and run
 
-To compile you need Docker and the build image: run `make image` in [`../Docker`](../Docker/README.md) once. To run a program you need the board
-running the Buildroot image (see [`../Linux/README.md`](../Linux/README.md)) with your public key in `/root/.ssh/authorized_keys`.
+To compile you need [Docker](../Acronyms.md#docker) and the build image: run `make image` in [`../Docker`](../Docker/README.md) once. To run a program you need the board
+running the [Buildroot](../Acronyms.md#buildroot) image (see [`../Linux/README.md`](../Linux/README.md)) with your public key in `/root/.ssh/authorized_keys`.
 
 ```
 make all                    # compile every program
-make run APP=lsram_test     # copy it to /tmp on the board and run it
+make run APP=lsram_test     # on your computer: copy it to /tmp on the board and run it
+make push APP=lsram_test    # on your computer: only copy it
+/tmp/lsram_test             # on the board, after make push or make run has copied it there
 ```
 
 `BOARD=root@192.168.1.50` names another address. `apps.mk` runs the compiler in a new container of the build image, as you, with the program's folder
@@ -31,8 +33,8 @@ Put `myapp.c` or `myapp.cpp` beside it, and `make run APP=myapp` compiles, copie
 
 | Program | What it does |
 |---|---|
-| `lsram_test.c` | Writes four patterns to the 4 KB fabric RAM (`/dev/uio0`), reads them back and times 32-bit reads and writes |
-| `dma_test.c` | Makes the fabric DMA controller (`/dev/uio1`) copy 256 bytes from a non-cached DDR buffer into the fabric RAM and back, and compares the data |
+| `lsram_test.c` | Writes four patterns to the 4 KB fabric [RAM](../Acronyms.md#ram) (`/dev/uio0`), reads them back and times 32-bit reads and writes |
+| `dma_test.c` | Makes the fabric [DMA](../Acronyms.md#dma) controller (`/dev/uio1`) copy 256 bytes from a non-cached [DDR](../Acronyms.md#ddr) buffer into the fabric RAM and back, and compares the data |
 | `dma_dump.c` | Prints the first 128 bytes of the DMA controller's registers |
 
 `dma_test` completes its first copy and then fails: see the DMA controller section of `../Board/Peripherals.md`. Restart the board

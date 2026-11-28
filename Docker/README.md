@@ -1,10 +1,10 @@
 # Docker: the build environment for the board's Linux and programs
 
-This folder builds a Docker image that holds everything you need to compile for the Discovery Kit's RISC-V Linux: Ubuntu, the host packages that
-Buildroot needs, and a RISC-V cross compiler (GCC 13 with C and C++, glibc and a cross gdb). You build the image once. After that you compile your
+This folder builds a [Docker](../Acronyms.md#docker) image that holds everything you need to compile for the Discovery Kit's [RISC-V](../Acronyms.md#risc-v) Linux: Ubuntu, the host packages that
+[Buildroot](../Acronyms.md#buildroot) needs, and a RISC-V cross compiler ([GCC](../Acronyms.md#gcc) 13 with C and C++, [glibc](../Acronyms.md#glibc) and a cross gdb). You build the image once. After that you compile your
 programs in a new container of it each time, and the Linux build runs in a container of it too.
 
-You build the image yourself, from sources, and the repository does not publish one: an image that holds GPL software must come with the sources it was built from.
+You build the image yourself, from sources, and the repository does not publish one: an image that holds [GPL](../Acronyms.md#gpl) software must come with the sources it was built from.
 
 ## Build the image
 
@@ -63,7 +63,7 @@ the result, `make discard-linux-build` removes the container and its 15 GB. See 
 
 ## Platform
 
-`DOCKER_PLATFORM` is `linux/amd64`, which runs natively on an Intel or AMD computer and under Rosetta emulation on an Apple Silicon Mac. A test program compiled on both gave identical bytes.
+`DOCKER_PLATFORM` is `linux/amd64`, which runs natively on an Intel or AMD computer and under [Rosetta](../Acronyms.md#rosetta) emulation on an Apple Silicon Mac. A test program compiled on both gave identical bytes.
 Set `DOCKER_PLATFORM=linux/arm64` to build a native image on an Apple Silicon Mac. That build has not been tried.
 
 ## Variables

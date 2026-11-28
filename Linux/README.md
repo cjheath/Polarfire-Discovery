@@ -1,25 +1,25 @@
 # Linux on the Discovery Kit
 
-This folder fetches Microchip's prebuilt Linux image and FPGA job for the PolarFire SoC Discovery
-Kit, writes the image to a microSD card, and opens the serial console. Run `make` here to list the
-targets, and set up Libero and the programmer first (see [`../Libero/README.md`](../Libero/README.md)).
+This folder fetches Microchip's prebuilt Linux image and [FPGA](../Acronyms.md#fpga) job for the PolarFire [SoC](../Acronyms.md#soc) Discovery
+Kit, writes the image to a [microSD](../Acronyms.md#microsd) card, and opens the serial console. Run `make` here to list the
+targets, and set up [Libero](../Acronyms.md#libero) and the programmer first (see [`../Libero/README.md`](../Libero/README.md)).
 
 ## What has been tested
 
-A board has booted the **Buildroot image** (`LINUX=built`, Linux 6.18) from a microSD card, with the base design
-that `../Board/` builds, and it joined a LAN by DHCP and accepted an SSH login. Nothing else here has run on a board yet:
-the prebuilt Yocto image (`LINUX=prebuilt`, the default of the fetch targets) and Microchip's prebuilt jobs are
+A board has booted the **[Buildroot](../Acronyms.md#buildroot) image** (`LINUX=built`, Linux 6.18) from a microSD card, with the base design
+that `../Board/` builds, and it joined a [LAN](../Acronyms.md#lan) by [DHCP](../Acronyms.md#dhcp) and accepted an [SSH](../Acronyms.md#ssh) login. Nothing else here has run on a board yet:
+the prebuilt [Yocto](../Acronyms.md#yocto) image (`LINUX=prebuilt`, the default of the fetch targets) and Microchip's prebuilt jobs are
 untested. The section [Building the newest Linux](#building-the-newest-linux) is the tested route.
 
 ## How the board boots Linux
 
-1. The FPGA job holds the fabric design and the HSS (Hart Software Services), the boot loader that
+1. The FPGA job holds the fabric design and the [HSS](../Acronyms.md#hss) (Hart Software Services), the boot loader that
    runs on the chip's first core. `make program` writes it to the chip's Flash.
 2. At power-up the HSS looks for a Linux payload on the microSD card (J17) and starts it.
-3. Linux brings up the MSS peripherals (serial port, Ethernet and so on) through the device tree
+3. Linux brings up the [MSS](../Acronyms.md#mss) peripherals (serial port, Ethernet and so on) through the device tree
    that comes with the image.
 
-The AN5165 design in `AN5165.hdl/` has no HSS and no MSS set-up, so the board does not boot Linux
+The [AN5165](../Acronyms.md#an5165) design in `AN5165.hdl/` has no HSS and no MSS set-up, so the board does not boot Linux
 while it holds that design. Program the job from this folder to run Linux, and program the AN5165
 design again to go back to the demo. Each change uses one of the Flash's 1000 programming cycles
 (see `../Libero/README.md`, Protect the Flash).
@@ -28,7 +28,7 @@ design again to go back to the demo. Each change uses one of the Flash's 1000 pr
 
 Leave the jumpers at their defaults (J45 and J46 at 3.3 V, J47 for USB-C power, J49 at 5 V): they set power and
 voltages only (Discovery Kit User Guide, Table 2-1). No jumper or switch chooses the boot source. The chip
-stores the boot mode, and the programmed job sets it to 1 (boot the HSS from eNVM).
+stores the boot mode, and the programmed job sets it to 1 (boot the HSS from [eNVM](../Acronyms.md#envm)).
 
 ## Steps
 
@@ -47,7 +47,7 @@ make console
 - `make sd` refuses unless `DEVICE` is a whole, removable disk with nothing mounted, and unless you
   add `CONFIRM=yes`. It writes with `bmaptool`, which skips the image's empty blocks, so it is much
   faster than `dd`. Run `lsblk` before and after you insert the card to see its name. If your
-  laptop's built-in card reader shows as non-removable, use a USB reader. `bmaptool` is not part of
+  laptop's built-in card reader shows as non-removable, use a [USB](../Acronyms.md#usb) reader. `bmaptool` is not part of
   Ubuntu's default install: `sudo apt install bmap-tools`.
 - `make program` is the guarded command from `../Libero/README.md`: it needs `CONFIRM=yes`, counts
   the cycle in this board's ledger, and warns as the count grows.
@@ -63,7 +63,7 @@ prebuilt image, so you build it. Add `LINUX=built` to select it.
 
 ### In a container (the default)
 
-You need Docker and the build image: run `make image` once in [`../Docker`](../Docker/README.md). Then:
+You need [Docker](../Acronyms.md#docker) and the build image: run `make image` once in [`../Docker`](../Docker/README.md). Then:
 
 ```
 make build-linux LINUX=built         # 40 minutes to an hour, about 15 GB of disk
@@ -111,7 +111,7 @@ cd ../Linux
 make console                                                      # then power-cycle the board
 ```
 
-`make fetch-job LINUX=built` downloads Microchip's v2026.10 job instead. Its fabric and sNVM digests match the base
+`make fetch-job LINUX=built` downloads Microchip's v2026.10 job instead. Its fabric and [sNVM](../Acronyms.md#snvm) digests match the base
 design you build, and its eNVM digest differs. It has not been programmed onto a board.
 
 ### Writing the card
@@ -143,7 +143,7 @@ or another computer.
 ## The console
 
 `make console` opens the Linux console (`/dev/serial/by-id/…-if02-port0`, the third channel of the board's FT4232 bridge,
-UART C, wired to MSS MMUART1) at 115200 baud, and `make ports` lists the ports. Press Ctrl-] to leave. The
+[UART](../Acronyms.md#uart) C, wired to MSS MMUART1) at 115200 baud, and `make ports` lists the ports. Press Ctrl-] to leave. The
 FlashPro5 appears as `/dev/ttyUSB0` and belongs to the group `dialout`, so add yourself with
 `sudo usermod -aG dialout $USER` and log in again, or run `make console` with `PORT=` set to a
 port you can open.
@@ -157,9 +157,9 @@ The bridge's other channels, found by sending on each board UART and listening o
 |---|---|---|
 | 2 (UART B) | not bound by `ftdi_sio`; reach it with libusb | MMUART0, `ttyS0` on the board: the HSS's own messages and anything you write to it |
 | 3 (UART C) | `/dev/ttyUSB0`, `-if02-port0` | MMUART1, `ttyS1`: the Linux console |
-| 4 (UART D) | not bound; the AN5165 host tools use it | HSIO bank 0 pins W21 and Y21: fabric logic only. The base design leaves them unused |
+| 4 (UART D) | not bound; the AN5165 host tools use it | [HSIO](../Acronyms.md#hsio) bank 0 pins W21 and Y21: fabric logic only. The base design leaves them unused |
 
-The fabric CoreUART of the base design (`ttyCOREUART5` on the board) goes to the mikroBUS pins E14 and E15, so it does not reach the bridge.
+The fabric [CoreUART](../Acronyms.md#coreuart) of the base design (`ttyCOREUART5` on the board) goes to the mikroBUS pins E14 and E15, so it does not reach the bridge.
 
 ## The network and SSH
 
@@ -169,12 +169,12 @@ The fabric CoreUART of the base design (`ttyCOREUART5` on the board) goes to the
   (`systemd-networkd`) in under a minute, and it answered ping.
 - The host name is `buildroot`. The image has no `avahi-daemon`, so whether `buildroot.local` resolves depends
   on your computer and network. Use the address from `ip -br addr` on the console, or reserve an
-  address for the board's MAC in your DHCP server.
+  address for the board's [MAC](../Acronyms.md#mac) in your DHCP server.
 - `sshd.service` runs and allows root logins, but not with an empty password: OpenSSH refuses it.
   On the console, add your public key (`mkdir -p /root/.ssh`, append the key to
   `/root/.ssh/authorized_keys`, and set that file's mode to 600), or set a password with `passwd`.
   Then `ssh root@<address>` works. A rewritten card has new host keys, so run `ssh-keygen -R <address>` first.
-- Linux 6.18 sees 547 MB of the board's 1 GB of RAM: the device tree reserves two non-cached DMA pools
+- Linux 6.18 sees 547 MB of the board's 1 GB of [RAM](../Acronyms.md#ram): the device tree reserves two non-cached [DMA](../Acronyms.md#dma) pools
   (64 MB and 256 MB) for the fabric. The root file system fills the card (5.3 GB free on an 8 GB card).
 
 ### The prebuilt Yocto image (the default)
@@ -182,15 +182,15 @@ The fabric CoreUART of the base design (`ttyCOREUART5` on the board) goes to the
 I read these facts from the image's files and have not booted it:
 
 - It runs `systemd-networkd`, with Microchip's `80-wired.network` file, which asks for DHCP on every
-  Ethernet interface. The kernel has the Cadence GEM (`macb`) and Microchip PHY (`mscc`)
+  Ethernet interface. The kernel has the Cadence [GEM](../Acronyms.md#gem) (`macb`) and Microchip [PHY](../Acronyms.md#phy) (`mscc`)
   drivers that the board's VSC8221 PHY needs.
-- The host name is `mpfs-disco-kit`, and `avahi-daemon` runs, so a computer that does mDNS can
+- The host name is `mpfs-disco-kit`, and `avahi-daemon` runs, so a computer that does [mDNS](../Acronyms.md#mdns) can
   reach it as `mpfs-disco-kit.local`.
 - OpenSSH's socket (`sshd.socket`) is enabled. `root` has an empty password and `sshd_config` allows
   empty-password logins, which is convenient for a bench board and unsafe on a shared network.
   Set a password with `passwd` or add your key, as above.
 
-The PHY is managed over MDIO through the fabric (see `../Board/README.md`), which the job's fabric
+The PHY is managed over [MDIO](../Acronyms.md#mdio) through the fabric (see `../Board/README.md`), which the job's fabric
 design provides. A different FPGA design needs that connection for Ethernet to work.
 
 ## When the board answers ping but SSH does not

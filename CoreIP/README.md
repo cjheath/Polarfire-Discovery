@@ -1,9 +1,9 @@
 # CoreIP: synthesizable clones of Microchip's cores
 
-This folder contains SystemVerilog versions of the three closed Microchip cores that the AN5165 demo
-uses: **CoreUART**, **CoreFIR_PF** and **CoreFFT**. Each clone is written to synthesize for any FPGA
+This folder contains SystemVerilog versions of the three closed Microchip cores that the [AN5165](../Acronyms.md#an5165) demo
+uses: **[CoreUART](../Acronyms.md#coreuart)**, **CoreFIR_PF** and **[CoreFFT](../Acronyms.md#corefft)**. Each clone is written to synthesize for any [FPGA](../Acronyms.md#fpga)
 and to simulate under Verilator. Together with the control logic in `../AN5165.hdl/` and
-`../AN5165.hdl/clones/`, the three clones make a complete copy of the demo that needs no vendor IP.
+`../AN5165.hdl/clones/`, the three clones make a complete copy of the demo that needs no vendor [IP](../Acronyms.md#ip).
 
 The specification of each core is `../AN5165.hdl/DemoHardware.md`, and the source file of each core says
 which section it implements. Each core reproduces, bit for bit, the behaviour measured on a real
@@ -13,14 +13,14 @@ board, as that document describes.
 
 | File | What it is |
 |---|---|
-| `core_fft.sv` | 256-point FFT, 16-bit, conditional block scaling, one butterfly per clock |
+| `core_fft.sv` | 256-point [FFT](../Acronyms.md#fft), 16-bit, conditional block scaling, one butterfly per clock |
 | `core_fft_twiddle_rom.sv` | The 128-entry twiddle table (generated, do not edit) |
-| `core_fir.sv` | 127-tap symmetric FIR, 16-bit data and coefficients, 48-bit output |
-| `core_uart.sv` | UART with COREUART's parallel interface |
-| `core_ram_sdp.sv` | Simple dual-port RAM that infers block RAM |
-| `compat/COREUART_C0.sv`, `COREFIR_PF_C0.sv`, `COREFFT_C0.sv` | Wrappers with Libero's module and port names |
+| `core_fir.sv` | 127-tap symmetric [FIR](../Acronyms.md#fir), 16-bit data and coefficients, 48-bit output |
+| `core_uart.sv` | [UART](../Acronyms.md#uart) with COREUART's parallel interface |
+| `core_ram_sdp.sv` | Simple dual-port [RAM](../Acronyms.md#ram) that infers block RAM |
+| `compat/COREUART_C0.sv`, `COREFIR_PF_C0.sv`, `COREFFT_C0.sv` | Wrappers with [Libero](../Acronyms.md#libero)'s module and port names |
 | `model/` | Bit-exact Python model of the FFT (`corefft.py`) and behavioural SystemVerilog models of the three cores, with Libero's names |
-| `tools/generate_twiddle_rom.py` | Regenerates the twiddle ROM from `model/corefft.py` |
+| `tools/generate_twiddle_rom.py` | Regenerates the twiddle [ROM](../Acronyms.md#rom) from `model/corefft.py` |
 | `test/` | Testbenches, the test vectors captured from the board (`test/data/`) and the driver `run_core_tests.py` |
 
 The `compat/` wrappers let `../AN5165.hdl/PFSOC_DSP_FLOW_TOP.sv` use these cores unchanged, in place
@@ -92,7 +92,7 @@ written to be inferable (registered RAM reads, no real numbers, no latches), but
 exists. The source shows these sizes:
 
 - The FIR has 64 multipliers of 17 by 16 bits and a 164-sample delay line. A small device may run out
-  of DSP blocks here, and closing timing at 200 MHz is most likely to be hard here.
+  of [DSP](../Acronyms.md#dsp) blocks here, and closing timing at 200 MHz is most likely to be hard here.
 - The FFT has four 16 by 16 multipliers, two 128 by 32 RAM banks and a 128 by 32 ROM.
 - The buffers are one 128 by 16, two 1024 by 16 and two 256 by 16 RAMs.
 

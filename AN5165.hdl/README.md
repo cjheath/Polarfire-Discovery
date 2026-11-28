@@ -1,11 +1,11 @@
 # HDL: a clean SystemVerilog rewrite of the AN5165 control logic
 
-This directory replaces the three Verilog files that ship with Microchip's AN5165 app note
+This directory replaces the three Verilog files that ship with Microchip's [AN5165](../Acronyms.md#an5165) app note
 (`UART_IF.v`, `FILTER_CONTROL_FSM.v` and `Debounce.v`, in `TCL_Scripts/src/src_hdl` of the AN5165
 design files) with readable SystemVerilog that behaves the same on the board. `../DemoHardware.md`
 describes the hardware, and the comments in each file point to the section that file implements.
 
-You can simulate the rewrite, but you need Libero to build it for the board (see "Building for the
+You can simulate the rewrite, but you need [Libero](../Acronyms.md#libero) to build it for the board (see "Building for the
 board" at the end).
 
 ## Files
@@ -17,9 +17,9 @@ board" at the end).
 | `UART_BYTE_SENDER.sv` | One byte out to COREUART, with a request/done handshake | part of `UART_IF.v` |
 | `FILTER_CONTROL_FSM.sv` | Sequencer for one filter-and-FFT run | `FILTER_CONTROL_FSM.v` |
 | `Debounce.sv` | Push-button debouncer that drives the fabric reset | `Debounce.v` |
-| `PFSOC_DSP_FLOW_TOP.sv` | Connects the above to the buffers, FIR and FFT | the SmartDesign of the same name |
+| `PFSOC_DSP_FLOW_TOP.sv` | Connects the above to the buffers, [FIR](../Acronyms.md#fir) and [FFT](../Acronyms.md#fft) | the [SmartDesign](../Acronyms.md#smartdesign) of the same name |
 | `top.sv` | Self-checking testbench (module `testbench`) | `src_stimulus/top.v` |
-| `model/` | Behavioural models of the five RAM buffers | nothing (simulation only) |
+| `model/` | Behavioural models of the five [RAM](../Acronyms.md#ram) buffers | nothing (simulation only) |
 | `clones/` | The five RAM buffers and a whole-design top (`dsp_demo_top.sv`) built on the cores of `../CoreIP/` | the vendor cores and buffers |
 | `test/` | Simulation drivers, lockstep comparison, original-RTL wrapper, pytest file | nothing (simulation only) |
 | `DemoHardware.md` | What the demo's hardware does, and how to write a replacement for it | nothing (the specification) |
@@ -56,7 +56,7 @@ The rewrite matches the original on the wire (DemoHardware.md section 3) and, fo
 the debouncer, clock for clock at the ports. It is not a line for line port, and it differs from the
 original in four deliberate ways:
 
-- **Byte handshakes do not depend on the speed of the UART.** The original sends and receives bytes
+- **Byte handshakes do not depend on the speed of the [UART](../Acronyms.md#uart).** The original sends and receives bytes
   by re-assigning registers every clock for as long as `TXRDY` or `RXRDY` stays high, which works only
   if COREUART takes at least two clocks to respond. `UART_BYTE_SENDER` and `UART_BYTE_RECEIVER` wait
   for the answer of the UART instead, so they work from one clock up. In simulation the original
@@ -99,7 +99,7 @@ python test/run_clone_tests.py all             # the whole design on those cores
 pytest test/test_hdl.py                        # all of the above as tests
 ```
 
-The `--original` and `--lockstep` runs read Microchip's RTL from the AN5165 design files, which
+The `--original` and `--lockstep` runs read Microchip's [RTL](../Acronyms.md#rtl) from the AN5165 design files, which
 `make fetch-microchip` downloads into `microchip/` (see "Microchip's design" below). A test that needs
 the files skips with a message when they are missing.
 
@@ -148,23 +148,23 @@ original RTL, and it is not measured at clock level:
 
 ## Microchip's design
 
-Microchip's AN5165 design files (Tcl scripts that generate a Libero project, the original Verilog, a
+Microchip's AN5165 design files ([Tcl](../Acronyms.md#tcl) scripts that generate a Libero project, the original Verilog, a
 testbench and a prebuilt programming job) are not part of this repository, so that the rewrite stays
 clean-room. Two things use them: the `--original` and `--lockstep` simulations above, and a rebuild of
 Microchip's design with Libero, to compare with your own.
 
 | Target | What it does |
 |---|---|
-| `make fetch-microchip` | Downloads the zip, checks its SHA-256, and unpacks it into `microchip/` without the Windows `GUI_Installer` |
-| `make stock-build` | Copies `microchip/.../TCL_Scripts` to `build/stock`, changes one line, runs Libero without its GUI, and checks the result (about 12 minutes) |
+| `make fetch-microchip` | Downloads the zip, checks its [SHA-256](../Acronyms.md#sha-256), and unpacks it into `microchip/` without the Windows `GUI_Installer` |
+| `make stock-build` | Copies `microchip/.../TCL_Scripts` to `build/stock`, changes one line, runs Libero without its [GUI](../Acronyms.md#gui), and checks the result (about 12 minutes) |
 | `make stock-check-build` | Checks the last build's log: the flow finished, timing is met, the testbench passed |
 | `make stock-job` | Shows the built `top.job`'s size and checksum |
 | `make verify`, `make program CONFIRM=yes` | Compare the board with a job, or program it (see `../Libero/README.md`: programming costs one of the Flash's 1000 cycles) |
 
 The build copy exists because Libero fails on long paths, and because the one change it makes
 (`PFSOC_INIT_MONITOR` 1.0.307 to 1.0.309 in `common.tcl`, which Libero 2025.2 rejects) must not touch the
-files you fetched. Everything that Libero needs (its install, the IP cores, the licence server, a display and
-USB access) is in `../Libero/README.md`; run `make libero-check` to see what is missing.
+files you fetched. Everything that Libero needs (its install, the [IP](../Acronyms.md#ip) cores, the licence server, a display and
+[USB](../Acronyms.md#usb) access) is in `../Libero/README.md`; run `make libero-check` to see what is missing.
 
 Microchip's I/O constraints (`microchip/.../src_constraints/io_constraints.pdc`) are an input to
 `../Board/tools/build_pin_map.py`, which merges them with the schematic and the user guide into
@@ -179,7 +179,7 @@ renamed ports, and no Libero simulation (`make test-hdl` simulates the rewrite).
 uses 5,055 4LUTs and 6,351 DFFs, against 5,116 and 6,331 for Microchip's design.
 The board has run it: after `make program JOB=build/rewrite/TCL_Scripts/Libero_Project/designer/top/export/top.job CONFIRM=yes`
 and a passing `make verify` with the same `JOB=`, `make hw-run` in `../AN5165.py` ended with `OK (hardware): FIR (from sample 173)
-and FFT match the software reference model` for the low-pass filter. The GUI works with it, and `make hw-replay` in `../AN5165.py` matched all 303 golden CoreFFT vectors exactly. The other filters have not run on it.
+and FFT match the software reference model` for the low-pass filter. The GUI works with it, and `make hw-replay` in `../AN5165.py` matched all 303 golden [CoreFFT](../Acronyms.md#corefft) vectors exactly. The other filters have not run on it.
 
 - The design replaces `PFSOC_DSP_FLOW_TOP`. The file `PFSOC_DSP_FLOW_TOP.sv` instantiates the vendor
   cores by name, so in Libero you leave out `model/` and use the generated cores.
@@ -200,17 +200,17 @@ and FFT match the software reference model` for the low-pass filter. The GUI wor
 ## Software ownership of the FIR and FFT
 
 `PFSOC_DSP_SHARED_TOP.sv` is `PFSOC_DSP_FLOW_TOP.sv` with a second owner for the two cores. After reset the logic of this folder
-drives the cores, and the design behaves as the rest of this page describes. An APB window of 256 bytes, on a clock that need not be
+drives the cores, and the design behaves as the rest of this page describes. An [APB](../Acronyms.md#apb) window of 256 bytes, on a clock that need not be
 related to the cores' clock, lets software take the cores, stream samples in and results out through FIFOs, and give the cores back.
 A multiplexer in front of each core input picks the owner, and every change of owner resets the cores and, while software owns them,
 holds `UART_IF` and the sequencer in reset. `linux_owns_o` is high while software owns the cores. `../Lib/rtl/dsp_access.sv` and
-`../Apps/dsp/README.md` document the registers and the C++ interface, and `make sim` in `../Apps/dsp` runs the same tests on the HDL that run
+`../Apps/dsp/README.md` document the registers and the C++ interface, and `make sim` in `../Apps/dsp` runs the same tests on the [HDL](../Acronyms.md#hdl) that run
 on the board. The original `PFSOC_DSP_FLOW_TOP.sv` is unchanged, and `make rewrite-build` here does not use the new module: the shared top needs an APB
 master, which the fabric-only demo design does not have.
 
 `dsp_block.sv` wraps the shared top for the base design (`make ref-build DSP=yes` in `../Board`). It adds the clock generator `DSP_CCC` (a copy of
 this design's `PF_CCC_C0`: 200 MHz and 25 MHz from the 50 MHz reference pin), the reset for those clocks, this design's `COREUART_C0`, and a
-multiplexer that gives the FTDI channel D pins to the demo's UART while the demo owns the cores, and to the MSS's MMUART_0 while software does.
+multiplexer that gives the [FTDI](../Acronyms.md#ftdi) channel D pins to the demo's UART while the demo owns the cores, and to the [MSS](../Acronyms.md#mss)'s MMUART_0 while software does.
 `PFSOC_DSP_SHARED_TOP` has a parameter `StreamFft`: 1 adds `COREFFT_S0` (`libero/COREFFT_S0.tcl`), a streaming 256-point FFT that software
 uses in block 3 of the register window (`../Lib/rtl/dsp_sfft_port.sv`). `../Apps/dsp/vendor_sim` simulates the shared top with Microchip's cores in
 Libero's ModelSim. Libero 2026.1 keeps the package files of one version of a core only, so a project that holds the in-place and the streaming

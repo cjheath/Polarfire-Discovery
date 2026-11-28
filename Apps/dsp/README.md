@@ -1,6 +1,6 @@
 # Apps/dsp: take the AN5165 demo's FIR and FFT cores into your own program
 
-The AN5165 demo has a FIR filter and a 256-point FFT, and its own logic drives them over a UART. `PFSOC_DSP_SHARED_TOP`
+The [AN5165](../../Acronyms.md#an5165) demo has a [FIR](../../Acronyms.md#fir) filter and a 256-point [FFT](../../Acronyms.md#fft), and its own logic drives them over a [UART](../../Acronyms.md#uart). `PFSOC_DSP_SHARED_TOP`
 (`../../AN5165.hdl/PFSOC_DSP_SHARED_TOP.sv`) adds a second owner: the board's Linux. After reset the demo's logic owns the cores, and the
 demo works as it always did (the host tools of `../../AN5165.py` connect to it). You take the cores by writing the ownership register,
 and then you stream samples into each core and results out of it through FIFOs, from your own program. You give the cores back the same way.
@@ -13,9 +13,9 @@ Nothing here uses the demo's UART, so you can have your own use for it later. Th
 | `dsp_test.cpp` | the board program: `UioBus` (from `../hub/uio_bus.hpp`) plus `runTests` |
 | `dsp_owner.cpp` | the board program that shows or sets the owner of the cores: `dsp_owner status`, `demo` or `linux` |
 | `tools/export_vectors.py` | writes the vector file: the 303 FFT windows that the board captured, with the bins of the FFT model, and five FIR cases |
-| `dsp.dtso` | the device-tree overlay for the DSP's UIO device (slot 6 of FIC3, interrupt `MSS_INT_F2M[16]`) |
-| `sim/` | the same tests on the HDL: a Verilator model of the shared top with the clone cores, and a C++ harness with a `SimBus` |
-| `vendor_sim/` | the shared top with Microchip's own cores in Libero's ModelSim, driven by a script of bus accesses (see below) |
+| `dsp.dtso` | the device-tree overlay for the [DSP](../../Acronyms.md#dsp)'s [UIO](../../Acronyms.md#uio) device (slot 6 of FIC3, interrupt `MSS_INT_F2M[16]`) |
+| `sim/` | the same tests on the [HDL](../../Acronyms.md#hdl): a Verilator model of the shared top with the clone cores, and a C++ harness with a `SimBus` |
+| `vendor_sim/` | the shared top with Microchip's own cores in [Libero](../../Acronyms.md#libero)'s ModelSim, driven by a script of bus accesses (see below) |
 
 The HDL is in `../../Lib/rtl`: `dsp_access.sv` (the register window and ownership), `dsp_fir_port.sv`, `dsp_fft_port.sv`, `dsp_sfft_port.sv` (the streaming FFT), `sync_fifo.sv`, and
 `apb_cdc_bridge.sv`, which carries the bus clock's accesses to the cores' clock. The header of each module documents its registers.
@@ -83,7 +83,7 @@ The overlay and the owner are two separate switches. The overlay decides whether
 who drives the cores. Neither one changes the other.
 
 **Load the overlay.** The overlay adds a UIO device named `dsp` to the running kernel. UIO maps whole pages, so the block (slot 6 of FIC3, at
-`0x40000600`) appears at offset `0x600` in the map of the page at `0x40000000`, and its interrupt is PLIC 134.
+`0x40000600`) appears at offset `0x600` in the map of the page at `0x40000000`, and its interrupt is [PLIC](../../Acronyms.md#plic) 134.
 
 ```
 make load BOARD=root@<address>                                     # on your computer: copies dsp.dtbo and the script to the board and loads it
@@ -111,7 +111,7 @@ make owner STATE=demo BOARD=root@<address>                         # the demo's 
 /tmp/dsp_owner demo
 ```
 
-- **`linux`:** the demo's logic stops, and the pins of FTDI channel D (W21 and Y21) pass from the demo's UART to the MSS's MMUART_0. Your program
+- **`linux`:** the demo's logic stops, and the pins of [FTDI](../../Acronyms.md#ftdi) channel D (W21 and Y21) pass from the demo's UART to the [MSS](../../Acronyms.md#mss)'s MMUART_0. Your program
   streams samples through the FIFOs of the FIR and the FFTs.
 - **`demo`:** the demo's logic runs again and has the UART pins. Send the demo its connect byte again: it answers that byte once after each reset.
   `dsp_test` takes the cores at its start and gives them back when it ends.
@@ -124,7 +124,13 @@ make owner STATE=demo BOARD=root@<address>                         # the demo's 
 make -C ../../Board ref-build REF_DEMO= REF_HSS=yes HUB=yes DSP=yes REF_BUILD=build/dsp    # about an hour; DSP_STREAM=yes adds the streaming FFT
 make -C ../../Board program JOB=build/dsp/job/MPFS_DISCOVERY.job CONFIRM=yes               # uses one programming cycle
 make load                      # copy the overlay to the board and load it: /dev/uioN appears (see above for the board's own commands)
-make vectors && make run-test  # the tests, against the captured vectors
+make vectors && make run-test  # on your computer: the tests, against the captured vectors (it copies dsp_test and the vectors to the board)
+```
+
+The command that `make run-test` runs on the board, for when you are logged in to it (`--fft N` and `--fir N` limit how many vectors run):
+
+```
+/tmp/dsp_test /tmp/dsp_vectors.bin /dev/uioN
 ```
 
 `dsp_test` measures the cores' clock first, then runs the tests of `dsp_tests.hpp`. With the demo's logic in charge after reset, the AN5165 tools
@@ -136,7 +142,7 @@ of `../../AN5165.py` work as before (`DSP_MUX=no` is the build for the case wher
   sample and its result is 46 samples when the FIR gets every sample on consecutive clocks (the demo does, and so does a run whose samples all
   wait in the FIFO before RUN), and 39 samples when any gap separates the samples (a CPU that writes `SAMPLE` one at a time always makes gaps, whether
   they are 100 ns or 200 us long). A run that starts gapless and goes gapped changes its delay in the middle. `vendor_sim/` with Microchip's
-  RTL shows the same delays, so the cause is the core and not the board. `dsp_tests.hpp` expects 46, so "every FIR case matches from result 173 on"
+  [RTL](../../Acronyms.md#rtl) shows the same delays, so the cause is the core and not the board. `dsp_tests.hpp` expects 46, so "every FIR case matches from result 173 on"
   fails on the board, and passes in `make sim` because the clone FIR has a fixed delay of 46. Every other check passes on the board.
   Until the port makes the alignment independent of the timing, take the delay from a run of your own: send an impulse and see where the
   response starts.
@@ -146,6 +152,6 @@ of `../../AN5165.py` work as before (`DSP_MUX=no` is the build for the case wher
   tells you that the cores meet timing at 200 MHz on the chip: the build's timing report does.
 - **The streaming FFT has a scale of 1/512 and no automatic scaling.** A quiet signal loses resolution. Another schedule needs other `STAGE_n` in
   `../../AN5165.hdl/libero/COREFFT_S0.tcl` (the generator ignores `SCALE_SCH`).
-- **Samples go in through the bus.** A write is about 100 ns, so a continuous stream at the rate of the cores needs a DMA or a fabric source and sink
+- **Samples go in through the bus.** A write is about 100 ns, so a continuous stream at the rate of the cores needs a [DMA](../../Acronyms.md#dma) or a fabric source and sink
   in place of the register `SAMPLE` and `RESULT`: the FIFOs and the cores' control stay as they are.
 - `dsp_test.cpp` takes `UioBus` from `../hub/uio_bus.hpp`. It belongs in a folder that both apps share.

@@ -1,8 +1,8 @@
 # The AN5165 demo: the Python host app
 
-This folder contains the Python host app for Microchip's AN5165 PolarFire SoC DSP FIR Filter Demo.
-The gateware that it talks to, and the hardware specification, are in `../AN5165.hdl/`. The driver speaks the same UART protocol as Microchip's Windows-only GUI, so you
-do not need a Windows virtual machine to exercise the pre-loaded FIR and FFT bitstream of the
+This folder contains the Python host app for Microchip's [AN5165](../Acronyms.md#an5165) PolarFire [SoC](../Acronyms.md#soc) [DSP](../Acronyms.md#dsp) [FIR](../Acronyms.md#fir) Filter Demo.
+The gateware that it talks to, and the hardware specification, are in `../AN5165.hdl/`. The driver speaks the same [UART](../Acronyms.md#uart) protocol as Microchip's Windows-only [GUI](../Acronyms.md#gui), so you
+do not need a Windows virtual machine to exercise the pre-loaded FIR and [FFT](../Acronyms.md#fft) bitstream of the
 Discovery Kit.
 
 The driver offers two ways to run the demo. The headless `cli.py` runs one filter and checks the
@@ -34,7 +34,7 @@ source .venv/bin/activate
 python3 -m pip install -r requirements.txt
 ```
 
-The file `requirements.txt` lists `pyserial`, `pyftdi`, `numpy`, `scipy` and `pytest` for the CLI and
+The file `requirements.txt` lists `pyserial`, `pyftdi`, `numpy`, `scipy` and `pytest` for the [CLI](../Acronyms.md#cli) and
 the tests, and `PySide6`, `pyqtgraph` and `pytest-qt` for the GUI. Run `source .venv/bin/activate`
 again in every new shell before you run anything below, because every command assumes that the
 environment is active.
@@ -69,7 +69,7 @@ sudo usermod -a -G dialout $USER
 # then log out and back in (or `newgrp dialout`) for it to take effect
 ```
 
-On macOS, no driver binds to the bridge (it appears as Microchip's "Embedded FlashPro5", USB ID
+On macOS, no driver binds to the bridge (it appears as Microchip's "Embedded FlashPro5", [USB](../Acronyms.md#usb) ID
 `0x1514:0x2008`), so you reach it through libusb with a pyftdi URL, as the section on real hardware
 shows.
 
@@ -82,7 +82,7 @@ make -C AN5165.py test          # or: pytest AN5165.py/driver/tests -v
 ```
 
 None of the tests needs the board or a display. The test `driver/tests/test_protocol.py` exercises
-the wire protocol against an in-process mock FPGA (`an5165/mock_fpga.py`), and `driver/tests/test_dsp.py`
+the wire protocol against an in-process mock [FPGA](../Acronyms.md#fpga) (`an5165/mock_fpga.py`), and `driver/tests/test_dsp.py`
 covers filter design, signal generation, quantization and the integer-exact reference model. The test
 `driver/tests/test_reference_model.py` checks that model against vectors captured from the board, and
 `driver/tests/test_gui_worker.py` covers the background worker of the GUI (`an5165/gui/worker.py`)

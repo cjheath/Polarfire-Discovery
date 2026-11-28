@@ -1,7 +1,7 @@
 # Libero: install, licences, building and programming
 
 This folder holds what every design in this repository shares when you
-build it with Libero SoC on Linux, without the Libero GUI: the Make
+build it with [Libero](../Acronyms.md#libero) [SoC](../Acronyms.md#soc) on Linux, without the Libero [GUI](../Acronyms.md#gui): the Make
 rules (`libero.mk`) and this page. The page explains why each step exists,
 so that you can tell what has gone wrong when one fails.
 
@@ -10,7 +10,7 @@ is `../AN5165.hdl`, so run the `make` targets below there.
 
 ## Protect the Flash
 
-The FPGA keeps its configuration in Flash that Microchip specifies for
+The [FPGA](../Acronyms.md#fpga) keeps its configuration in Flash that Microchip specifies for
 only 1000 programming cycles. Building, simulating and verifying cost
 nothing. Programming costs one cycle every time, whether or not
 anything changed.
@@ -23,7 +23,7 @@ anything changed.
   For the directory's own build it first runs that directory's build
   check.
 - Each successful `make program` adds a line to the board's own ledger,
-  `~/.pf-discovery-programming-<serial>.log`, where `<serial>` is the USB serial number of
+  `~/.pf-discovery-programming-<serial>.log`, where `<serial>` is the [USB](../Acronyms.md#usb) serial number of
   the board's embedded programmer (`lsusb -v -d 1514:2008` shows it). `make program` needs
   exactly one board attached, so that it counts cycles against the board it programs.
   `make ledger` lists each board's ledger.
@@ -35,7 +35,7 @@ is a lower bound. Add a line to the file for cycles you used another way.
 
 | Target | What it does | Wears the board? |
 |---|---|---|
-| `make libero-check` | Tests Libero, the IP vault, the licences and the display | no |
+| `make libero-check` | Tests Libero, the [IP](../Acronyms.md#ip) vault, the licences and the display | no |
 | `make license-start` | Starts the licence server if it is not running | no |
 | `make ledger` | Shows the programming cycles recorded for each board | no |
 | `make verify` | Compares the board's Flash with the job | no |
@@ -51,7 +51,7 @@ commands.
 
 | Package | Why | Command |
 |---|---|---|
-| Microchip's 32-bit and X libraries (the list below) | Libero's tools and the 32-bit FFT core generator link against them | see below |
+| Microchip's 32-bit and X libraries (the list below) | Libero's tools and the 32-bit [FFT](../Acronyms.md#fft) core generator link against them | see below |
 | `libxcb-cursor0` | Qt needs it for Libero's installer tool (`maintenancetool`) | `sudo apt install libxcb-cursor0` |
 | `make` | Runs the Makefiles | `sudo apt install make` |
 | `git`, `curl`, `unzip` | Clone the repository; fetch Microchip's files | `sudo apt install git curl unzip` |
@@ -86,7 +86,7 @@ a browser, so you fetch the installer by hand.
 1. Download the Libero SoC Linux offline installer from Microchip's
    [Libero page](https://www.microchip.com/Libero). For 2026.1 it is `libero_soc_2026.1_offline_lin.zip`
    (19 GB), and for 2025.2 it is `Libero_SoC_2025.2_offline_lin.bin`.
-2. Unpack the zip. It holds the installer and the packages it installs, including the MegaVault
+2. Unpack the zip. It holds the installer and the packages it installs, including the [MegaVault](../Acronyms.md#megavault)
    (the IP cores): put them in one folder and keep them together.
 3. Run Microchip's installer script as root, from that folder. The script unpacks the shared
    libraries the installer needs, `libpng15` among them, into a temporary folder:
@@ -99,7 +99,7 @@ a browser, so you fetch the installer by hand.
    it with `--help` if it rejects them.
 4. The result installs to `/usr/local/microchip/Libero_SoC_2026.1`, and shares
    `/usr/local/microchip/common`. The default selection installs Libero and SmartHLS (38 GB) and leaves out the
-   IP cores (MegaVault) and the PolarFire SoC MSS Configurator: the next section adds them. You can have several versions
+   IP cores (MegaVault) and the PolarFire SoC [MSS](../Acronyms.md#mss) Configurator: the next section adds them. You can have several versions
    side by side: set `LIBERO_HOME` to the one you want.
 
 Run the `.sh` script, not the `.bin` file inside the zip: on Ubuntu 22.04 the `.bin` stops with
@@ -110,7 +110,7 @@ The Makefiles use the newest `Libero_SoC_<version>` folder under `/usr/local/mic
 
 ## Install the IP cores (MegaVault) and the MSS Configurator
 
-Libero ships without its IP cores: the FIR, FFT, UART, PLL and RAM blocks
+Libero ships without its IP cores: the [FIR](../Acronyms.md#fir), FFT, [UART](../Acronyms.md#uart), [PLL](../Acronyms.md#pll) and [RAM](../Acronyms.md#ram) blocks
 that designs use. Scripts ask for exact core versions, and without the
 cores every generation step fails with only "Generator ... failed". The
 cores come as the MegaVault package. The default installation also
@@ -150,7 +150,7 @@ Microchip offers free Silver and Evaluation licences (the working
 machine's licence runs to March 2027). I have not checked which
 licence types cover this design. Request one from
 <https://www.microchipdirect.com/fpga-software-products/>
-(Request Free License). You enter the MAC address of the machine that
+(Request Free License). You enter the [MAC](../Acronyms.md#mac) address of the machine that
 will run the licence server, and the `License.dat` file arrives by
 email. The licence is bound to that MAC address.
 
@@ -199,7 +199,7 @@ A systemd unit such as this one, in `/etc/systemd/system/flexlm.service`
 runs it as your user:
 
     [Unit]
-    Description=FlexLM License server
+    Description=[FlexLM](../Acronyms.md#flexlm) License server
     After=network.target
     [Service]
     ExecStart=/usr/local/microchip/flexlm/lmgrd -l /var/log/flexlm.log -c /usr/local/microchip/flexlm/licenses.txt
@@ -248,7 +248,7 @@ that use it are in the README of the directory that includes
 Both use the directory's `JOB` (a Libero programming job). Add
 `JOB=path/to/other.job` to program another one. Plug the board's USB
 programmer port in first. `make verify` and `make program` run FlashPro
-Express with a small Tcl script; they have not yet been run against a
+Express with a small [Tcl](../Acronyms.md#tcl) script; they have not yet been run against a
 board, so check their output the first time.
 
 ### USB access without `sudo`
@@ -297,7 +297,7 @@ board attached the kernel's `ftdi_sio` driver claims interface 2 as
 | `Synthesis failed`, `No such feature exists`, `synplifypro_actel` | `snpslmd` is not running. See "Two traps" under Licences. |
 | `Unable to initialize gtk` | `DISPLAY` is not set. |
 
-Warnings that are safe to ignore: "Bitstream not generated for eNVM"
+Warnings that are safe to ignore: "Bitstream not generated for [eNVM](../Acronyms.md#envm)"
 (a job leaves the processor subsystem's boot Flash alone), "Back Level
 protection is disabled", Gtk theme warnings, ModelSim's "Write and Read
 from the same address" and Synplify's notes about pruned bits in the

@@ -1,10 +1,10 @@
 # Board: the PolarFire SoC Discovery Kit
 
-The PolarFire SoC Discovery Kit connects a number of devices and interfaces to the chip. This
+The PolarFire [SoC](../Acronyms.md#soc) Discovery Kit connects a number of devices and interfaces to the chip. This
 directory contains documentation that describes those devices, their pin connections to the chip,
 and code to help you write applications that use them.
 
-The kit (MPFS-DISCO-KIT) carries the FPGA MPFS095T-1FCSG325E. Every one of its 118 user I/O balls
+The kit ([MPFS-DISCO-KIT](../Acronyms.md#mpfs-disco-kit)) carries the [FPGA](../Acronyms.md#fpga) MPFS095T-1FCSG325E. Every one of its 118 user I/O balls
 either connects to a named net or is marked unconnected. The per-ball data is listed in `pins.csv`.
 The `constraints/` directory contains the pin constraint files, and the `rtl/` directory contains the
 board's own demo design. The `tools/` directory contains scripts that build `pins.csv` from
@@ -22,7 +22,7 @@ The following tags indicate where each fact is derived from:
   table or section number.
 - from the board schematic (`PolarFire_SoC_Discovery_Kit_Rev1_SCH_REV0P1_072623_01.pdf`, dated
   26 July 2023), tag **[SCH]**. The tag is followed by a sheet number.
-- from the AN5165 design files (the Libero scripts and the pin file `io_constraints.pdc`), tag
+- from the [AN5165](../Acronyms.md#an5165) design files (the [Libero](../Acronyms.md#libero) scripts and the pin file `io_constraints.pdc`), tag
   **[AN]**.
 - from the Raspberry Pi, mikroBUS or Raspberry Pi camera connector standard, tag **[std]**. The
   guide gives only ball numbers for those connectors, so the names come from my own knowledge.
@@ -47,21 +47,21 @@ real board.
 | Block | Parts | Connects to | Rail | Pins known? |
 |---|---|---|---|---|
 | FPGA | U1 MPFS095T-1FCSG325E | | | all 118 user I/O balls listed |
-| User LEDs | LED1 to LED8 (active high) | LED1 to 7: bank 0; LED8: MSS bank 2 | 1.8 V; 3.3 V | yes |
+| User LEDs | LED1 to LED8 (active high) | LED1 to 7: bank 0; LED8: [MSS](../Acronyms.md#mss) bank 2 | 1.8 V; 3.3 V | yes |
 | Push buttons | SW1, SW2 | bank 0 | 1.8 V | yes |
-| DIP switch | SW8, 8 positions | bank 0 | 1.8 V | yes |
+| [DIP](../Acronyms.md#dip) switch | SW8, 8 positions | bank 0 | 1.8 V | yes |
 | 7-segment display | J48, 10-pin header for a serial 8-digit board | bank 0 | 1.8 V signals; supply 3.3 or 5 V (J49) | yes (balls, not signal names) |
 | Raspberry Pi 4 header | J10, 40-pin | 21 signals bank 1, 7 signals MSS bank 2 | bank 1 at 3.3 V (J45) | yes |
 | mikroBUS | J5, J6 | bank 1 | 3.3 V (J45) | yes |
-| MIPI CSI-2 camera | J11, 15-way | 6 balls bank 1 (data and clock), 4 balls bank 0 (control) | bank 1 at 2.5 V (J45) | yes |
-| microSD | J17 (GCT MEM2075-00-140-01-A) via level translator U85 (NVT4857UKAZ) | MSS bank 4 | 1.8 V | partly |
-| Gigabit Ethernet | U4 VSC8221 PHY, J3 RJ45; SGMII to the FPGA | MSS bank 5; seven management nets on bank 1 | 2.5 V or 3.3 V (J45) | yes (management) |
-| DDR4 | U2 Micron MT40A512M16TB-062E:R, 1 GB, x16 | MSS bank 6 | 1.2 V | no (dedicated balls) |
-| USB to JTAG and UART | U16 FT4232HL, "embedded FlashPro5" | JTAG bank 3; UART B and C bank 2; UART D bank 0 | 3.3 V | partly |
+| [MIPI CSI-2](../Acronyms.md#mipi-csi-2) camera | J11, 15-way | 6 balls bank 1 (data and clock), 4 balls bank 0 (control) | bank 1 at 2.5 V (J45) | yes |
+| [microSD](../Acronyms.md#microsd) | J17 (GCT MEM2075-00-140-01-A) via level translator U85 (NVT4857UKAZ) | MSS bank 4 | 1.8 V | partly |
+| Gigabit Ethernet | U4 VSC8221 [PHY](../Acronyms.md#phy), J3 [RJ45](../Acronyms.md#rj45); [SGMII](../Acronyms.md#sgmii) to the FPGA | MSS bank 5; seven management nets on bank 1 | 2.5 V or 3.3 V (J45) | yes (management) |
+| [DDR4](../Acronyms.md#ddr4) | U2 Micron MT40A512M16TB-062E:R, 1 GB, x16 | MSS bank 6 | 1.2 V | no (dedicated balls) |
+| [USB](../Acronyms.md#usb) to [JTAG](../Acronyms.md#jtag) and [UART](../Acronyms.md#uart) | U16 [FT4232HL](../Acronyms.md#ft4232hl), "embedded FlashPro5" | JTAG bank 3; UART B and C bank 2; UART D bank 0 | 3.3 V | partly |
 | Clock, 50 MHz | X3 DSC1001DL5-050.0000, single-ended | ball R18, bank 0 | 1.8 V | yes |
-| Clock, 125 MHz | X1 DSC1123BL5-125.0000, LVDS | MSS reference clock, bank 5, balls P5 and P4 | VDDI1_5 | names only |
+| Clock, 125 MHz | X1 DSC1123BL5-125.0000, [LVDS](../Acronyms.md#lvds) | MSS reference clock, bank 5, balls P5 and P4 | VDDI1_5 | names only |
 | Debug probes | J12, 2x2 header (marked "NL", not loaded, on the schematic) | C20 and C21, bank 1 | VDDI1_5 | yes |
-| Configuration EEPROM | U5 AT24CM01 (I2C address `1010000`) on the PHY sheet | the PHY only; no FPGA ball reaches it | | no |
+| Configuration [EEPROM](../Acronyms.md#eeprom) | U5 AT24CM01 ([I2C](../Acronyms.md#i2c) address `1010000`) on the PHY sheet | the PHY only; no FPGA ball reaches it | | no |
 | Power | USB-C J4 or 5 V jack J7; regulators; test points | | | n/a |
 
 The I2C EEPROM U5 next to the Ethernet PHY [SCH p6] looks like storage for the PHY's configuration,
@@ -88,16 +88,16 @@ The I/O banks divide like this [UG Table 2-4]:
 
 | Bank | Used for | Rail | Voltage |
 |---|---|---|---|
-| 0 (HSIO) | LEDs 1 to 7, buttons, DIP switch, 7-segment, camera control, UART D, 50 MHz clock | 1P8V | 1.8 V |
-| 1 (GPIO) | Raspberry Pi header, mikroBUS, camera data, PHY control | VDDI1_5 | 2.5 or 3.3 V |
-| 2 (MSS I/O) | LED8, Raspberry Pi SPI and ID pins, UART B and C, MMUART, SPI_1, I2C_0 | 3P3V | 3.3 V |
+| 0 ([HSIO](../Acronyms.md#hsio)) | LEDs 1 to 7, buttons, DIP switch, 7-segment, camera control, UART D, 50 MHz clock | 1P8V | 1.8 V |
+| 1 ([GPIO](../Acronyms.md#gpio)) | Raspberry Pi header, mikroBUS, camera data, PHY control | VDDI1_5 | 2.5 or 3.3 V |
+| 2 (MSS I/O) | LED8, Raspberry Pi [SPI](../Acronyms.md#spi) and ID pins, UART B and C, [MMUART](../Acronyms.md#mmuart), SPI_1, I2C_0 | 3P3V | 3.3 V |
 | 3 (JTAG) | JTAG, debug reset | 3P3V | 3.3 V |
-| 4 (MSS SD) | microSD | 1P8V | 1.8 V |
+| 4 (MSS [SD](../Acronyms.md#sd)) | microSD | 1P8V | 1.8 V |
 | 5 (MSS SGMII) | Ethernet SGMII, 125 MHz MSS reference clock | VDDI1_5 | 2.5 or 3.3 V |
-| 6 (MSS DDR) | DDR4 | 1P2V_DDR4 | 1.2 V |
+| 6 (MSS [DDR](../Acronyms.md#ddr)) | DDR4 | 1P2V_DDR4 | 1.2 V |
 
 The board uses these rails [UG Tables 1-3, 2-5]: 5P0V, 3P3V, 2P5V, 1P8V, VDD and VDDA at 1 V,
-1P2V_DDR4 and 0P6V_VREF_DDR4, plus 3P3V_FT and 1P8V_FT for the FTDI chip. Power comes from USB-C
+1P2V_DDR4 and 0P6V_VREF_DDR4, plus 3P3V_FT and 1P8V_FT for the [FTDI](../Acronyms.md#ftdi) chip. Power comes from USB-C
 (5 V, 3 A) or the 5 V jack. The guide recommends a laptop or PC USB port, not a docking station.
 Three power LEDs show 5P0V, VDD and 1P8V.
 
@@ -105,7 +105,7 @@ Three power LEDs show 5P0V, VDD and 1P8V.
 
 - The 50 MHz oscillator X3 (10 ppm) drives ball R18 (`HSIO56PB0`, a clock-capable input) on bank 0
   at 1.8 V [UG 3.9, SCH p7]. AN5165 calls this pin `REF_CLK_0` and uses it as the reference of its
-  PLL (`PLL_IN_FREQ_0:50`) [AN]. The guide does not say what clock the fabric runs at, because that
+  [PLL](../Acronyms.md#pll) (`PLL_IN_FREQ_0:50`) [AN]. The guide does not say what clock the fabric runs at, because that
   depends on how a design configures its PLL. This page therefore does not settle whether AN5165
   runs at 200 MHz or 250 MHz (see `../AN5165.hdl/DemoHardware.md` section 2).
 - The 125 MHz LVDS oscillator X1 (10 ppm) drives the MSS reference clock input on bank 5, balls P5
@@ -126,7 +126,7 @@ The board has eight active-high LEDs. LED1 to LED7 sit on bank 0 (1.8 V) and LED
 (3.3 V) [UG 3.5, Table 7-3]. Each ball drives a transistor through 2 k (U14, U83, U86 and U87,
 sheet 8) [draw].
 
-| LED | Ball | Function | Bank |
+| [LED](../Acronyms.md#led) | Ball | Function | Bank |
 |---|---|---|---|
 | LED1 | T18 | HSIO54PB0 | 0 |
 | LED2 | V17 | HSIO77NB0 | 0 |
@@ -235,9 +235,9 @@ number.
 | J5.2 | RST | B16 | GPIO131NB1 |
 | J5.3 | CS | C16 | GPIO130NB1 |
 | J5.4 | SCK | E17 | GPIO9PB1 |
-| J5.5 | MISO | A18 | GPIO3NB1 |
-| J5.6 | MOSI | E11 | GPIO120NB1 |
-| J6.1 | PWM | D13 | GPIO128PB1 |
+| J5.5 | [MISO](../Acronyms.md#miso) | A18 | GPIO3NB1 |
+| J5.6 | [MOSI](../Acronyms.md#mosi) | E11 | GPIO120NB1 |
+| J6.1 | [PWM](../Acronyms.md#pwm) | D13 | GPIO128PB1 |
 | J6.2 | INT | G17 | GPIO14PB1 |
 | J6.3 | RX | E14 | GPIO126NB1 |
 | J6.4 | TX | E15 | GPIO126PB1 |
@@ -310,13 +310,13 @@ as SGMII to copper with the 625 MHz `SCLK` disabled. `CMODE3` advertises 10/100/
 and full duplex. The board is therefore set up for 10, 100 and 1000 Mbit/s over the RJ45 [UG, the
 feature list and 3.3]. The MSS Ethernet controller supports full and half duplex at 10 and
 100 Mbit/s and full duplex at 1 Gbit/s over SGMII [TRM 3.12.2]. So 1 Gbit/s is the ceiling of this
-hardware. The throughput you get in practice depends on the software and DMA.
+hardware. The throughput you get in practice depends on the software and [DMA](../Acronyms.md#dma).
 
 The EEPROM U5 (AT24CM01) on the same sheet connects only to the PHY's `EECLK` and `EEDAT` pins
 (F9, G9) and to pull-ups. Its nets (`VSC_EEP_SCLK`, `VSC_EEP_SDAT`, `I2C_WP#`) appear on sheet 6
 alone, so no FPGA ball can reach it directly. The PHY does pass accesses through [VSC8221 datasheet
 VMDS-10106 rev 4.1, section 19]. After start-up, in
-IEEE mode, you read or write the EEPROM one byte at a time over MDC/MDIO, using extended registers
+IEEE mode, you read or write the EEPROM one byte at a time over [MDC](../Acronyms.md#mdc)/MDIO, using extended registers
 21E (address, read/write, start and ready bits) and 22E (data). Three limits apply. Register 21E has
 an 11-bit address, so you reach only the first 2 KB of the AT24CM01's 128 KB. The PHY reads its own
 configuration from the EEPROM at reset (it looks for the header `0xBDBD`), so a bad write can change
@@ -351,7 +351,7 @@ AN5165 design was loaded, interface 3 (C) printed a "Microchip MPFS-DISCO-KIT Te
 Test" banner (`../AN5165.py/ReverseEngineering.txt`). Nothing in the sources says what interface 2 (B) does.
 
 The AN5165 programming job (read from its `header.xml` in the design files) programs
-only the fabric (erased first) and the sNVM. It does not touch the eNVM, and
+only the fabric (erased first) and the [sNVM](../Acronyms.md#snvm). It does not touch the [eNVM](../Acronyms.md#envm), and
 its Libero flow has no MSS component, so loading it leaves the MSS boot software as it was. The sources
 do not say how the MSS pins and clocks are configured, so what loading a different job would do
 to them is unknown.
@@ -398,7 +398,7 @@ unconnected. There are 101 balls connected and 17 unconnected [draw]. Several qu
 - **Whether U5 is fitted, and what it holds,** is unknown. Resistors set the PHY's strap settings
   (`CMODE`), and the datasheet explains how to decode them (sections 18 and 19).
 - **Do the 17 unconnected balls reach a via, pad or header?** The schematic gives them no net, so
-  only the board itself, or the board's PCB layout, can show whether any of them reaches one.
+  only the board itself, or the board's [PCB](../Acronyms.md#pcb) layout, can show whether any of them reaches one.
 - **Level translators:** this document identifies U6 (7-segment), U29 and U79 (camera), U3 (FTDI
   UART D) and U85 (microSD). The schematic may hold others that it does not list.
 
@@ -434,11 +434,11 @@ that no ball is claimed twice (none is). `make -C Board` lists the test targets.
 
 ## 8. Microchip's reference design
 
-Microchip publishes the design that the kit ships with as Tcl scripts, in a repository on GitHub
+Microchip publishes the design that the kit ships with as [Tcl](../Acronyms.md#tcl) scripts, in a repository on GitHub
 ([`polarfire-soc-discovery-kit-reference-design`](https://github.com/polarfire-soc/polarfire-soc-discovery-kit-reference-design)).
 The scripts make a Libero project with the fabric design and the constraints, and, for the base design, the MSS
-(the RISC-V side of the chip) configured for this board and the Hart Software Services (HSS) boot loader in eNVM.
-`FIR_DEMO` is the FIR filter demo that the kit's user guide calls the pre-programmed design. It is fabric only,
+(the [RISC-V](../Acronyms.md#risc-v) side of the chip) configured for this board and the Hart Software Services ([HSS](../Acronyms.md#hss)) boot loader in eNVM.
+`FIR_DEMO` is the [FIR](../Acronyms.md#fir) filter demo that the kit's user guide calls the pre-programmed design. It is fabric only,
 with no MSS: it is Microchip's AN5165 design, so it does not boot Linux. The base design (`REF_DEMO=` empty) does.
 Other designs of that repository (I2C loopback, Mi-V soft CPU configurations) take the same steps.
 
@@ -451,7 +451,7 @@ make verify         # reads the board and compares it with the job (no programmi
 ```
 
 - The build needs Libero 2026.1 or later, with the PolarFire SoC MSS Configurator installed
-  (`../Libero/README.md`, Install the IP cores and the MSS Configurator).
+  (`../Libero/README.md`, Install the [IP](../Acronyms.md#ip) cores and the MSS Configurator).
 - `make ref-build REF_DEMO= REF_HSS=yes` builds the base design, with the HSS in eNVM. The design script downloads the latest HSS
   release when it needs the hex file; `make fetch-hss` (which that build runs) puts the hex file of the same tag in
   place first, so the build does not depend on what "latest" is on the day. `HSS_UPDATE` fails for `FIR_DEMO`, because
@@ -481,8 +481,8 @@ What the hub adds to the base design:
 
 | Part | Value |
 |---|---|
-| Register slot | APB slot 5 of FIC3, 256 bytes at `0x4000_0500` (the reference design enables slots 0 to 4) |
-| Interrupt | `MSS_INT_F2M[5]`, which is PLIC source 123 (118 plus the F2M number). The reference design ties that line to ground |
+| Register slot | [APB](../Acronyms.md#apb) slot 5 of FIC3, 256 bytes at `0x4000_0500` (the reference design enables slots 0 to 4) |
+| Interrupt | `MSS_INT_F2M[5]`, which is [PLIC](../Acronyms.md#plic) source 123 (118 plus the F2M number). The reference design ties that line to ground |
 | Inputs | `DIP1` to `DIP8`, `SWITCH1` and `SWITCH2`, the nets that the design already has. They keep their other uses: DIP1 to DIP4 and `SWITCH1` still raise `MSS_INT_F2M[6]` to `[10]`, DIP5 to DIP8 still reach the MSS GPIO, and `SWITCH2` is still the design's reset button |
 | Clock | the FIC3 clock, 50 MHz, so `COUNTER` counts 50 million a second |
 
@@ -490,11 +490,11 @@ The build passes with timing met (the worst slack is 4.0 ns). The hub costs 316 
 The eNVM and sNVM digests of the job are the same as the base design's, so the HSS and the boot path do not change. No board has run this job yet.
 
 **How it gets into Microchip's design.** `ref-hub-patch` works on the build copy and leaves `vendor/` as Microchip wrote it. It copies the hub's SystemVerilog
-into the copy, enables slot 5 in `FIC_3_0x4000_0xxx.tcl`, removes the ground tie of `MSS_INT_F2M[5]`, and inserts the Tcl snippets of `hub/` into the three SmartDesign
+into the copy, enables slot 5 in `FIC_3_0x4000_0xxx.tcl`, removes the ground tie of `MSS_INT_F2M[5]`, and inserts the Tcl snippets of `hub/` into the three [SmartDesign](../Acronyms.md#smartdesign)
 scripts that Microchip's script runs: `addrgen.tcl` (the port of slot 5), `peripherals.tcl` (the hub core and its ports) and `top.tcl` (the connections to the pins and the interrupt).
 Each insertion is checked, and the rule fails with a message if Microchip's scripts no longer look the way it expects. It is written for `REF_TAG` v2026.10.
 
-**Libero reads the HDL files in alphabetical order**, whatever order you import them in, so a module that uses a SystemVerilog interface must not need the file of
+**Libero reads the [HDL](../Acronyms.md#hdl) files in alphabetical order**, whatever order you import them in, so a module that uses a SystemVerilog interface must not need the file of
 that interface to come first. `Lib/rtl/push_button_debouncer.sv` once did, and Synplify stopped with `DE117` ("forward referencing of interface variable").
 
 ### Working in the Libero GUI and headless
@@ -502,15 +502,15 @@ that interface to come first. `Lib/rtl/push_button_debouncer.sv` once did, and S
 The two ways of working share one rule: `make ref-build` writes a fresh folder, and nothing edits a project in place.
 
 - **Headless:** `make ref-build … HUB=yes` builds into `build/hub` and refuses to replace a folder that is there. `make ref-clean REF_BUILD=build/hub` is the explicit discard.
-- **GUI:** open `build/hub/src/MPFS_DISCOVERY/MPFS_DISCOVERY.prjx` in Libero. It is an ordinary project, and the hub is in its SmartDesign. You can change anything and run any step.
+- **[GUI](../Acronyms.md#gui):** open `build/hub/src/MPFS_DISCOVERY/MPFS_DISCOVERY.prjx` in Libero. It is an ordinary project, and the hub is in its SmartDesign. You can change anything and run any step.
 - **The hub's HDL is a copy in the project.** Libero imports the files, so an edit in the GUI does not reach `Lib/rtl`, and an edit of `Lib/rtl` does not reach the project. Either edit `Lib/rtl` and rebuild
   into a fresh folder (the tests of `../Lib/` run on the same files), or work in the GUI and do not rebuild over that folder.
 - **Programming does not care which way built the job.** `make program` and `make verify` take the job from `build/hub/job/`, or from any file with `JOB=`, so a job that you export from the GUI works the same way.
 
 ### The DSP port
 
-`make ref-build REF_DEMO= REF_HSS=yes HUB=yes DSP=yes REF_BUILD=build/dsp` adds the DSP port of `../AN5165.hdl/dsp_block.sv` to the base design:
-the FIR and FFT cores of the AN5165 demo (and, with the demo's logic, its UART), behind a register window at 0x4000_0600 (APB slot 6 of FIC3)
+`make ref-build REF_DEMO= REF_HSS=yes HUB=yes DSP=yes REF_BUILD=build/dsp` adds the [DSP](../Acronyms.md#dsp) port of `../AN5165.hdl/dsp_block.sv` to the base design:
+the FIR and [FFT](../Acronyms.md#fft) cores of the AN5165 demo (and, with the demo's logic, its UART), behind a register window at 0x4000_0600 (APB slot 6 of FIC3)
 that lets Linux take the cores (`../Apps/dsp/README.md`). The interrupt is `MSS_INT_F2M[16]` (PLIC source 134). The block makes its own
 200 MHz and 25 MHz clocks (`DSP_CCC`) from the reference pin, so it is a second clock domain beside FIC3; `dsp/sdc.tcl` puts the two in separate
 clock groups, because the port crosses with handshakes and synchronisers. The FTDI channel D pins (W21 and Y21), which the base design connects to
