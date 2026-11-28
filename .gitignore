@@ -56,3 +56,5 @@ Board/build/
 /Apps/dma_dump
 /Apps/hub/hub_test
 /Apps/hub/hub.dtbo
+/Apps/dsp/dsp_test
+/Apps/dsp/dsp.dtbo

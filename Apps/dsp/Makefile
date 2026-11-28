@@ -1,0 +1,51 @@
+# Apps/dsp/Makefile builds the DSP port's test program for the board, in a container of the build image (see ../apps.mk), and runs the
+# same tests on the design's HDL in simulation. README.md explains the folder.
+#
+#   make                       compile dsp_test and the overlay dsp.dtbo for the board
+#   make vectors               write build/dsp_vectors.bin, the test vectors (needs the repository's Python environment)
+#   make load                  copy the overlay to the board and load it (makes /dev/uioN appear)
+#   make run-test ARGS=...     copy dsp_test and the vectors to the board and run them (ARGS="/dev/uio3 --fft 20" for another device or fewer vectors)
+#   make sim                   run the same tests on the HDL in a Verilator model (needs Verilator 5 here, and no Docker)
+#   make sim-selftest          check that those tests fail on models with deliberate faults
+
+# dsp_test.cpp includes ../hub/uio_bus.hpp, so the container needs ../hub next to /work.
+EXTRA_MOUNTS ?= $(abspath ../hub):/hub:ro
+
+include ../apps.mk
+
+PYTHON ?= ../../.venv/bin/python
+
+.DEFAULT_GOAL := all
+.PHONY: all vectors load run-test sim sim-selftest clean
+all: dsp_test dsp.dtbo
+
+dsp_test: dsp_test.cpp dsp.hpp dsp_tests.hpp ../hub/uio_bus.hpp
+
+# The two -W options: dtc cannot see the parent's address cells in an overlay, so it warns about a register layout that is right.
+dsp.dtbo: dsp.dtso
+	$(IN_CONTAINER) dtc -@ -I dts -O dtb -Wno-reg_format -Wno-avoid_default_addr_size -o dsp.dtbo dsp.dtso
+
+vectors: build/dsp_vectors.bin
+
+build/dsp_vectors.bin: tools/export_vectors.py ../../CoreIP/test/data/corefft_golden.npz
+	mkdir -p build
+	$(PYTHON) tools/export_vectors.py build/dsp_vectors.bin
+
+load: dsp.dtbo ../hub/load_overlay.sh
+	ssh $(SSH_OPTS) $(BOARD) 'cat >/tmp/dsp.dtbo' <dsp.dtbo
+	ssh $(SSH_OPTS) $(BOARD) 'cat >/tmp/load_overlay.sh' <../hub/load_overlay.sh
+	ssh $(SSH_OPTS) $(BOARD) sh /tmp/load_overlay.sh /tmp/dsp.dtbo dsp
+
+run-test: dsp_test build/dsp_vectors.bin
+	ssh $(SSH_OPTS) $(BOARD) 'cat >/tmp/dsp_vectors.bin' <build/dsp_vectors.bin
+	$(MAKE) run APP=dsp_test ARGS="/tmp/dsp_vectors.bin $(ARGS)"
+
+sim:
+	$(MAKE) -C sim
+
+sim-selftest:
+	$(MAKE) -C sim selftest
+
+clean:
+	rm -f dsp_test dsp.dtbo
+	$(MAKE) -C sim clean

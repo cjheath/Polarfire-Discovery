@@ -1,0 +1,232 @@
+// dsp.hpp: the registers of the DSP port (Lib/rtl/dsp_access.sv), and functions that use them: ownership of the FIR and FFT cores, a
+// stream of samples into each core, and a stream of results out of it. Nothing here depends on another peripheral.
+//
+// A bus is any type with these two members, where an offset counts bytes from the start of the DSP's register slot:
+//
+//     std::uint32_t read(std::uint32_t offset);
+//     void          write(std::uint32_t offset, std::uint32_t value);
+//
+// The cores belong to the AN5165 demo's logic after reset. setOwner(bus, Owner::Linux) takes them, which resets them and stops the demo's
+// logic. While you own them, you stream samples in and results out through FIFOs, so you do not have to keep pace with the cores' clock:
+// the cores take a sample when one is waiting, and stop when no sample is waiting or the results are not read.
+
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+
+namespace dsp {
+
+constexpr std::uint32_t IdValue   = 0x44535031;   // "DSP1"
+constexpr std::uint32_t SlotBytes = 0x100;        // one CoreAPB3 slot
+constexpr unsigned NumCoefficients = 64;          // the FIR has 127 taps, symmetric, so 64 coefficients
+constexpr unsigned FftPoints       = 256;
+
+enum class Owner : std::uint32_t { An5165 = 0, Linux = 1 };
+
+// Byte offsets of the registers (the headers of Lib/rtl/dsp_*.sv document them).
+namespace reg {
+constexpr std::uint32_t Id          = 0x00;
+constexpr std::uint32_t Version     = 0x04;
+constexpr std::uint32_t ClockHz     = 0x08;   // the clock of the cores
+constexpr std::uint32_t Owner       = 0x0c;
+constexpr std::uint32_t IrqSummary  = 0x10;   // bit 0 FIR, bit 1 FFT
+constexpr std::uint32_t FifoDepth   = 0x14;   // words in each sample and result FIFO
+constexpr std::uint32_t Caps        = 0x18;   // bits 15 to 0 FIR taps, bits 31 to 16 FFT points
+
+namespace fir {
+constexpr std::uint32_t Base         = 0x40;
+constexpr std::uint32_t Control      = Base + 0x00;
+constexpr std::uint32_t Status       = Base + 0x04;
+constexpr std::uint32_t InLevel      = Base + 0x08;
+constexpr std::uint32_t OutLevel     = Base + 0x0c;
+constexpr std::uint32_t CoefLevel    = Base + 0x10;
+constexpr std::uint32_t Coef         = Base + 0x14;
+constexpr std::uint32_t Sample       = Base + 0x18;
+constexpr std::uint32_t Result       = Base + 0x1c;
+constexpr std::uint32_t IrqStatus    = Base + 0x20;
+constexpr std::uint32_t IrqEnable    = Base + 0x24;
+constexpr std::uint32_t OutWatermark = Base + 0x28;
+constexpr std::uint32_t InWatermark  = Base + 0x2c;
+}  // namespace fir
+
+namespace fft {
+constexpr std::uint32_t Base         = 0x80;
+constexpr std::uint32_t Control      = Base + 0x00;
+constexpr std::uint32_t Status       = Base + 0x04;
+constexpr std::uint32_t InLevel      = Base + 0x08;
+constexpr std::uint32_t OutLevel     = Base + 0x0c;
+constexpr std::uint32_t Frames       = Base + 0x10;
+constexpr std::uint32_t Sample       = Base + 0x14;
+constexpr std::uint32_t Result       = Base + 0x18;
+constexpr std::uint32_t IrqStatus    = Base + 0x1c;
+constexpr std::uint32_t IrqEnable    = Base + 0x20;
+constexpr std::uint32_t OutWatermark = Base + 0x24;
+constexpr std::uint32_t InWatermark  = Base + 0x28;
+}  // namespace fft
+}  // namespace reg
+
+// Bits of Control and Status, shared by the FIR and the FFT.
+namespace control {
+constexpr std::uint32_t Run   = 1u << 0;
+constexpr std::uint32_t Flush = 1u << 1;
+constexpr std::uint32_t Apply = 1u << 2;   // FIR only
+}  // namespace control
+
+namespace status {
+constexpr std::uint32_t InEmpty  = 1u << 0;
+constexpr std::uint32_t InFull   = 1u << 1;
+constexpr std::uint32_t OutEmpty = 1u << 2;
+constexpr std::uint32_t OutFull  = 1u << 3;
+constexpr std::uint32_t Busy     = 1u << 4;   // FIR: loading coefficients. FFT: a frame of bins is arriving
+constexpr std::uint32_t Running  = 1u << 5;
+}  // namespace status
+
+// Bits of IrqStatus and IrqEnable. OutWatermark and InLow follow their cause; the rest stay set until you write a 1 to them.
+namespace irq {
+constexpr std::uint32_t OutWatermark    = 1u << 0;
+constexpr std::uint32_t InLow           = 1u << 1;
+constexpr std::uint32_t SampleOverrun   = 1u << 2;   // a sample was lost because the FIFO was full
+constexpr std::uint32_t ResultUnderflow = 1u << 3;   // you read a result when there was none
+constexpr std::uint32_t CoefError       = 1u << 4;   // FIR: Apply without exactly 64 coefficients, or a coefficient lost
+constexpr std::uint32_t ResultOverflow  = 1u << 4;   // FFT: a bin was lost because the FIFO was full
+constexpr std::uint32_t CoefDone        = 1u << 5;   // FIR: the coefficients are active
+constexpr std::uint32_t FrameDone       = 1u << 5;   // FFT: a frame of 256 bins has arrived
+constexpr std::uint32_t Sticky          = SampleOverrun | ResultUnderflow | (1u << 4) | (1u << 5);
+}  // namespace irq
+
+template <class Bus> std::uint32_t id(Bus& bus)        { return bus.read(reg::Id); }
+template <class Bus> bool present(Bus& bus)            { return id(bus) == IdValue; }
+template <class Bus> std::uint32_t version(Bus& bus)   { return bus.read(reg::Version); }
+template <class Bus> std::uint32_t clockHz(Bus& bus)   { return bus.read(reg::ClockHz); }
+template <class Bus> std::uint32_t fifoDepth(Bus& bus) { return bus.read(reg::FifoDepth); }
+template <class Bus> std::uint32_t irqSummary(Bus& bus) { return bus.read(reg::IrqSummary); }
+
+template <class Bus> Owner owner(Bus& bus) { return static_cast<Owner>(bus.read(reg::Owner) & 1u); }
+
+// A change of owner resets the cores, empties the FIFOs and clears RUN. When the demo's logic gets the cores back, the host has to send
+// its connect byte again, as after a reset of the board.
+template <class Bus> void setOwner(Bus& bus, Owner who) { bus.write(reg::Owner, static_cast<std::uint32_t>(who)); }
+
+namespace fir {
+
+template <class Bus> void flush(Bus& bus)                    { bus.write(reg::fir::Control, control::Flush); }
+template <class Bus> void run(Bus& bus, bool on)             { bus.write(reg::fir::Control, on ? control::Run : 0); }
+template <class Bus> std::uint32_t status(Bus& bus)          { return bus.read(reg::fir::Status); }
+template <class Bus> std::uint32_t inLevel(Bus& bus)         { return bus.read(reg::fir::InLevel); }
+template <class Bus> std::uint32_t outLevel(Bus& bus)        { return bus.read(reg::fir::OutLevel); }
+template <class Bus> std::uint32_t irqStatus(Bus& bus)       { return bus.read(reg::fir::IrqStatus); }
+template <class Bus> void clearIrqStatus(Bus& bus, std::uint32_t bits) { bus.write(reg::fir::IrqStatus, bits); }
+template <class Bus> void enableInterrupts(Bus& bus, std::uint32_t bits) { bus.write(reg::fir::IrqEnable, bits); }
+template <class Bus> void setOutWatermark(Bus& bus, std::uint32_t results) { bus.write(reg::fir::OutWatermark, results); }
+template <class Bus> void setInWatermark(Bus& bus, std::uint32_t samples)  { bus.write(reg::fir::InWatermark, samples); }
+
+// Loads the filter's coefficients, which you give in the order of the AN5165 wire protocol: c[0] to c[63], where the filter's 127 taps are
+// h[t] = c[t] for t up to 63, and mirrored after that. Returns false if the load fails. Samples that are already queued wait for it.
+template <class Bus> bool loadCoefficients(Bus& bus, const std::int16_t *c)
+{
+    clearIrqStatus(bus, irq::CoefError | irq::CoefDone);
+    for (int i = static_cast<int>(NumCoefficients) - 1; i >= 0; --i)   // the core takes the centre tap first
+        bus.write(reg::fir::Coef, static_cast<std::uint16_t>(c[i]));
+    bus.write(reg::fir::Control, control::Apply | (bus.read(reg::fir::Control) & control::Run));
+    for (unsigned spin = 0; spin < 100000; ++spin) {
+        const std::uint32_t bits = irqStatus(bus);
+        if (bits & irq::CoefError) return false;
+        if (bits & irq::CoefDone) return true;
+    }
+    return false;
+}
+
+// Queues up to n samples, as many as fit in the FIFO, and returns how many it queued.
+template <class Bus> std::size_t pushSamples(Bus& bus, const std::int16_t *samples, std::size_t n)
+{
+    const std::size_t room = fifoDepth(bus) - inLevel(bus);
+    const std::size_t count = n < room ? n : room;
+    for (std::size_t i = 0; i < count; ++i)
+        bus.write(reg::fir::Sample, static_cast<std::uint16_t>(samples[i]));
+    return count;
+}
+
+// Takes up to max results, as many as are waiting, and returns how many it took.
+template <class Bus> std::size_t pullResults(Bus& bus, std::int16_t *results, std::size_t max)
+{
+    const std::size_t waiting = outLevel(bus);
+    const std::size_t count = max < waiting ? max : waiting;
+    for (std::size_t i = 0; i < count; ++i)
+        results[i] = static_cast<std::int16_t>(bus.read(reg::fir::Result));
+    return count;
+}
+
+// Streams n samples through the filter and collects n results (result k is the filter's output as sample k enters it). It sets RUN and
+// leaves it set. Returns false if the cores stop answering.
+template <class Bus> bool process(Bus& bus, const std::int16_t *samples, std::int16_t *results, std::size_t n)
+{
+    run(bus, true);
+    std::size_t sent = 0, got = 0;
+    for (unsigned idle = 0; got < n && idle < 100000;) {
+        const std::size_t pushed = sent < n ? pushSamples(bus, samples + sent, n - sent) : 0;
+        const std::size_t pulled = pullResults(bus, results + got, n - got);
+        sent += pushed;
+        got += pulled;
+        idle = (pushed || pulled) ? 0 : idle + 1;
+    }
+    return got == n;
+}
+
+}  // namespace fir
+
+namespace fft {
+
+template <class Bus> void flush(Bus& bus)                    { bus.write(reg::fft::Control, control::Flush); }
+template <class Bus> void run(Bus& bus, bool on)             { bus.write(reg::fft::Control, on ? control::Run : 0); }
+template <class Bus> std::uint32_t status(Bus& bus)          { return bus.read(reg::fft::Status); }
+template <class Bus> std::uint32_t inLevel(Bus& bus)         { return bus.read(reg::fft::InLevel); }
+template <class Bus> std::uint32_t outLevel(Bus& bus)        { return bus.read(reg::fft::OutLevel); }
+template <class Bus> std::uint32_t frames(Bus& bus)          { return bus.read(reg::fft::Frames); }
+template <class Bus> std::uint32_t irqStatus(Bus& bus)       { return bus.read(reg::fft::IrqStatus); }
+template <class Bus> void clearIrqStatus(Bus& bus, std::uint32_t bits) { bus.write(reg::fft::IrqStatus, bits); }
+template <class Bus> void enableInterrupts(Bus& bus, std::uint32_t bits) { bus.write(reg::fft::IrqEnable, bits); }
+template <class Bus> void setOutWatermark(Bus& bus, std::uint32_t bins)  { bus.write(reg::fft::OutWatermark, bins); }
+template <class Bus> void setInWatermark(Bus& bus, std::uint32_t samples) { bus.write(reg::fft::InWatermark, samples); }
+
+// Queues up to n complex samples (im may be null for real data), as many as fit, and returns how many it queued. Queue whole frames of
+// 256: the core takes the samples 256 at a time.
+template <class Bus> std::size_t pushSamples(Bus& bus, const std::int16_t *re, const std::int16_t *im, std::size_t n)
+{
+    const std::size_t room = fifoDepth(bus) - inLevel(bus);
+    const std::size_t count = n < room ? n : room;
+    for (std::size_t i = 0; i < count; ++i) {
+        const std::uint32_t imag = im ? static_cast<std::uint16_t>(im[i]) : 0u;
+        bus.write(reg::fft::Sample, (imag << 16) | static_cast<std::uint16_t>(re[i]));
+    }
+    return count;
+}
+
+// Takes up to max bins, as many as are waiting, and returns how many it took.
+template <class Bus> std::size_t pullBins(Bus& bus, std::int16_t *re, std::int16_t *im, std::size_t max)
+{
+    const std::size_t waiting = outLevel(bus);
+    const std::size_t count = max < waiting ? max : waiting;
+    for (std::size_t i = 0; i < count; ++i) {
+        const std::uint32_t word = bus.read(reg::fft::Result);
+        re[i] = static_cast<std::int16_t>(word & 0xffffu);
+        if (im) im[i] = static_cast<std::int16_t>(word >> 16);
+    }
+    return count;
+}
+
+// Transforms one frame of 256 real samples and returns its 256 bins, bin 0 first. It sets RUN and leaves it set. Returns false if the
+// core does not answer.
+template <class Bus> bool transform(Bus& bus, const std::int16_t *real, std::int16_t *binRe, std::int16_t *binIm)
+{
+    run(bus, true);
+    if (pushSamples(bus, real, nullptr, FftPoints) != FftPoints) return false;
+    std::size_t got = 0;
+    for (unsigned idle = 0; got < FftPoints && idle < 1000000; ++idle)
+        got += pullBins(bus, binRe + got, binIm + got, FftPoints - got);
+    return got == FftPoints;
+}
+
+}  // namespace fft
+
+}  // namespace dsp

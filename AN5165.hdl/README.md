@@ -196,3 +196,13 @@ and FFT match the software reference model` for the low-pass filter. The GUI wor
   T19 and `REF_CLK_0` R18.
 - The modules `Debounce` and `UART_IF` keep the original module names, but their ports are renamed,
   so the original SmartDesign scripts do not connect to them.
+
+## Software ownership of the FIR and FFT
+
+`PFSOC_DSP_SHARED_TOP.sv` is `PFSOC_DSP_FLOW_TOP.sv` with a second owner for the two cores. After reset the logic of this folder
+drives the cores, and the design behaves as the rest of this page describes. An APB window of 256 bytes, on a clock that need not be
+related to the cores' clock, lets software take the cores, stream samples in and results out through FIFOs, and give the cores back.
+A multiplexer in front of each core input picks the owner, and every change of owner resets the cores and, while software owns them,
+holds `UART_IF` and the sequencer in reset. `linux_owns_o` is high while software owns the cores. `../Lib/rtl/dsp_access.sv` and
+`../Apps/dsp/README.md` document the registers and the C++ interface, and `make sim` in `../Apps/dsp` runs the same tests on the HDL that run
+on the board. The original `PFSOC_DSP_FLOW_TOP.sv` is unchanged, and the Libero flow of this folder does not use the new module yet.

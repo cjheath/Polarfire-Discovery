@@ -1,0 +1,21 @@
+// dsp.dtso: the device tree overlay of the DSP port. It adds a UIO device for the DSP's APB slot (FIC3, slot 6, 0x4000_0600) to the
+// fabric bus. The interrupt is MSS_INT_F2M[16], which is PLIC source 134 (118 plus the F2M number). No fabric design has the DSP port in
+// it yet: this overlay is for the one that will. Load it on the running board with ../hub/load_overlay.sh, and /dev/uioN appears.
+
+/dts-v1/;
+/plugin/;
+
+/ {
+	fragment@0 {
+		target-path = "/fabric-bus@40000000";
+		__overlay__ {
+			uio@40000600 {
+				compatible = "generic-uio";
+				linux,uio-name = "dsp";
+				reg = <0x0 0x40000600 0x0 0x100>;
+				interrupt-parent = <&plic>;
+				interrupts = <134>;
+			};
+		};
+	};
+};
