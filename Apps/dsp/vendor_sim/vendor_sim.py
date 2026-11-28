@@ -39,6 +39,7 @@ FIR_SAMPLES = 900
 FRAME_COUNT = 3
 FRAME_INDEXES = (15, 135, 150)    # golden windows with a full-range signal, so that a rotation of the bins shows
 SETTLED = 200      # the first results depend on what the filter held before
+FIR_LATENCY = 39   # samples that enter before the first result
 
 
 def fir_cases():
@@ -114,6 +115,14 @@ def gap_commands() -> list[str]:
         for s in samples[burst:]:
             out += [f"W {FIR_SAMPLE:02x} {int(s) & 0xFFFF:x}"] + ([f"WAIT {wait}"] if wait else [])
         out += ["WAIT 4000", f"DRAIN {FIR_OUT_LEVEL:02x} {FIR_RESULT:02x} {name}", f"W {FIR_CONTROL:02x} 0"]
+    # Again with the coefficients that are in force, and no coefficient load: does the fill of 39 samples start again?
+    out += [f"W {FIR_CONTROL:02x} {FLUSH:x}", "WAIT 50", f"W {FIR_CONTROL:02x} 0", "WAIT 50"]
+    out += [f"W {FIR_SAMPLE:02x} {int(s) & 0xFFFF:x}" for s in samples[:200]]
+    out += [f"W {FIR_CONTROL:02x} {RUN:x}", "WAIT 2000", f"DRAIN {FIR_OUT_LEVEL:02x} {FIR_RESULT:02x} noload", f"W {FIR_CONTROL:02x} 0"]
+    # And after the cores are reset (an owner change) without a coefficient load.
+    out += [f"W {OWNER:02x} 0", "WAIT 50", f"W {OWNER:02x} 1", "WAIT 50", f"W {FIR_CONTROL:02x} {FLUSH:x}", "WAIT 50", f"W {FIR_CONTROL:02x} 0", "WAIT 50"]
+    out += [f"W {FIR_SAMPLE:02x} {int(s) & 0xFFFF:x}" for s in samples[:200]]
+    out += [f"W {FIR_CONTROL:02x} {RUN:x}", "WAIT 2000", f"DRAIN {FIR_OUT_LEVEL:02x} {FIR_RESULT:02x} afterreset", f"W {FIR_CONTROL:02x} 0"]
     return out
 
 
@@ -202,26 +211,28 @@ def compare(path: pathlib.Path, mode: str) -> int:
 
         for n, (coefficients, samples) in enumerate(fir_cases()):
             results = np.array([s16(v) for v in data.get(f"fir{n}", [])], dtype=np.int64)
-            check(len(results) == len(samples), f"FIR case {n}: {len(results)} results for {len(samples)} samples")
+            check(len(results) == len(samples) - FIR_LATENCY, f"FIR case {n}: {len(results)} results for {len(samples)} samples (dsp.hpp says {len(samples)} - {FIR_LATENCY})")
             found = None
             for delay in range(-8, 130):
-                expected = fir_expected(coefficients, samples, delay)
-                if len(results) == len(samples) and np.array_equal(results[SETTLED:], expected[SETTLED:]):
+                expected = fir_expected(coefficients, samples, delay)[:len(results)]
+                if len(results) == len(samples) - FIR_LATENCY and np.array_equal(results[SETTLED:], expected[SETTLED:]):
                     found = (found or []) + [delay]
-            check(found is not None and export_vectors.OUTPUT_DELAY in found, f"FIR case {n}: results match with a delay of {found} samples (dsp.hpp says {export_vectors.OUTPUT_DELAY}; a periodic signal also matches at its other multiples)")
+            check(found is not None and 0 in found, f"FIR case {n}: result j is the convolution's output j: delays found {found} (0 is right; a periodic signal also matches at its other multiples)")
 
         coefficients, samples = fir_cases()[1]
         for name, wait, burst in GAP_VARIANTS:
             results = np.array([s16(v) for v in data.get(name, [])], dtype=np.int64)
-            check(len(results) == len(samples), f"FIR {name}: {len(results)} results for {len(samples)} samples")
-            if len(results) != len(samples):
+            check(len(results) == len(samples) - FIR_LATENCY, f"FIR {name}: {len(results)} results for {len(samples)} samples")
+            if len(results) != len(samples) - FIR_LATENCY:
                 continue
             expected = {d: fir_expected(coefficients, samples, d) for d in range(-8, 130)}
-            zeros = int(np.argmax(results != 0))
             windows = []
-            for lo in range(SETTLED, len(samples) - 100 + 1, 100):
-                windows.append([d for d in range(30, 60) if np.array_equal(results[lo:lo + 100], expected[d][lo:lo + 100])])
-            print(f"info  FIR {name} (wait {wait} bus clocks per sample, {burst} samples queued before RUN): {zeros} leading zero results; delay of each 100-result window from {SETTLED}: {windows}")
+            for lo in range(SETTLED, len(results) - 100 + 1, 100):
+                windows.append([d for d in range(-8, 60) if np.array_equal(results[lo:lo + 100], expected[d][lo:lo + 100])])
+            check(all(0 in w for w in windows), f"FIR {name} (wait {wait} bus clocks per sample, {burst} samples queued before RUN): every 100-result window from {SETTLED} matches with delay 0 {windows}")
+
+        print(f"info  FIR with no coefficient load: 200 samples gave {len(data.get('noload', []))} results (200 - {FIR_LATENCY} = {200 - FIR_LATENCY} if the fill starts again, 200 if not)")
+        print(f"info  FIR after a reset of the cores, no coefficient load: 200 samples gave {len(data.get('afterreset', []))} results")
 
         bins = data.get("fft", [])
         check(len(bins) == FRAME_COUNT * 256, f"FFT: {len(bins)} bins for {FRAME_COUNT} frames")

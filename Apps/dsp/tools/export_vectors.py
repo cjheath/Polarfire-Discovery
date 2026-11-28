@@ -26,16 +26,17 @@ sys.path.insert(0, str(ROOT / "AN5165.py" / "driver"))
 import corefft  # noqa: E402
 from an5165 import dsp  # noqa: E402
 
-OUTPUT_DELAY = 46
+FIR_LATENCY = 39     # samples that enter before the first result
+DEMO_DELAY = 47      # the AN5165 demo's output n is the convolution's output n - 47
 
 
 def fir_results(coefficients: np.ndarray, samples: np.ndarray) -> np.ndarray:
-    """The 16-bit result for each sample: the filter's output before the sample enters, bits 29 to 14 of the 48-bit sum."""
+    """The port's results: result j is bits 29 to 14 of the filter's output j (the convolution) for j below n - FIR_LATENCY, and 0 after that."""
     kernel = dsp.full_kernel(np.asarray(coefficients, dtype=np.int64))
     full = np.convolve(np.asarray(samples, dtype=np.int64), kernel)
     n = len(samples)
     delayed = np.zeros(n, dtype=np.int64)
-    delayed[OUTPUT_DELAY:] = full[:n - OUTPUT_DELAY]
+    delayed[:n - FIR_LATENCY] = full[:n - FIR_LATENCY]
     return (((np.right_shift(delayed, dsp.FIRO_SHIFT) + 32768) & 0xFFFF) - 32768).astype(np.int16)
 
 
@@ -77,10 +78,10 @@ def main() -> int:
     out = pathlib.Path(sys.argv[1])
     out.parent.mkdir(parents=True, exist_ok=True)
 
-    # The same function as the AN5165's own reference model, shifted by one sample: its output n is result n - 1.
+    # The same function as the AN5165's own reference model, shifted: its output n is result n - DEMO_DELAY.
     coefficients, samples = fir_cases()[0]
     reference = dsp.reference_fir_fft(coefficients, samples[:dsp.N_SAMPLES])[0]
-    if not np.array_equal(reference[1:], fir_results(coefficients, samples[:dsp.N_SAMPLES])[:-1]):
+    if not np.array_equal(reference[DEMO_DELAY:], fir_results(coefficients, samples[:dsp.N_SAMPLES])[:dsp.N_SAMPLES - DEMO_DELAY]):
         raise SystemExit("the FIR results disagree with AN5165.py's reference model")
 
     ffts = fft_vectors()

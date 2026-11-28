@@ -47,6 +47,7 @@ module dsp_access #(
   output logic        fir_sample_valid_o,
   output logic [15:0] fir_sample_o,
   input  logic [15:0] fir_result_i,
+  input  logic        fir_result_valid_i,
 
   output logic        fft_sample_valid_o,
   output logic [15:0] fft_sample_re_o,
@@ -108,7 +109,7 @@ module dsp_access #(
     .clk_i, .rst_ni, .owned_i(owner_q), .restart_i(restart_o),
     .sel_i(to_fir), .write_i, .word_i(word), .wdata_i, .rdata_o(fir_rdata), .err_o(fir_err),
     .coef_valid_o(fir_coef_valid_o), .coef_o(fir_coef_o), .coef_on_o(fir_coef_on_o),
-    .sample_valid_o(fir_sample_valid_o), .sample_o(fir_sample_o), .result_i(fir_result_i),
+    .sample_valid_o(fir_sample_valid_o), .sample_o(fir_sample_o), .result_i(fir_result_i), .result_valid_i(fir_result_valid_i),
     .irq_o(fir_irq));
 
   dsp_fft_port #(.FifoDepthLog2(FifoDepthLog2)) u_fft (

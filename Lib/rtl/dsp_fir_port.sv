@@ -20,8 +20,10 @@
 //   10 OUT_WATERMARK  OUT_WATERMARK is set while OUT_LEVEL is at least this and this is not 0 (1 after reset)
 //   11 IN_WATERMARK   IN_LOW is set while IN_LEVEL is at most this (0 after reset)
 //
-// A register access at one clock gives its result at the next: rdata_o and err_o are valid the clock after sel_i. Results are produced one
-// for every sample, when the core accepts the sample: result k is the core's output before sample k enters its delay line.
+// A register access at one clock gives its result at the next: rdata_o and err_o are valid the clock after sel_i. The core gives a result for every sample
+// after the first 39 (its FIRO_VALID marks each one), and the port queues a result when the core marks it, so the results do not depend on
+// when the samples arrive: result j is the filter's output j, the convolution of the samples with the 127 taps, and n samples give n - 39
+// results. The port ignores results for 8 clocks after a flush.
 // The core takes samples only while RUN is set, the port is owned, and no coefficient load is running, and only while the result FIFO has room.
 
 module dsp_fir_port #(
@@ -45,6 +47,7 @@ module dsp_fir_port #(
   output logic        sample_valid_o,
   output logic [15:0] sample_o,
   input  logic [15:0] result_i,
+  input  logic        result_valid_i,
 
   output logic        irq_o
 );
@@ -90,6 +93,8 @@ module dsp_fir_port #(
   logic sample_valid_q;
   logic result_pop;
   logic coef_pop;
+  logic [3:0] ignore_q;       // clocks left in which results are ignored after a flush
+  wire  result_push = owned_i && result_valid_i && (ignore_q == 4'd0);
 
   sync_fifo #(.Width(16), .DepthLog2(FifoDepthLog2)) u_in (
     .clk_i, .rst_ni, .flush_i(flush),
@@ -99,7 +104,7 @@ module dsp_fir_port #(
 
   sync_fifo #(.Width(16), .DepthLog2(FifoDepthLog2)) u_out (
     .clk_i, .rst_ni, .flush_i(flush),
-    .push_i(sample_valid_q), .push_data_i(result_i),
+    .push_i(result_push), .push_data_i(result_i),
     .pop_i(result_pop), .pop_data_o(out_data),
     .level_o(out_level), .empty_o(out_empty), .full_o(out_full), .push_dropped_o(unused_b), .pop_empty_o(out_pop_empty));
 
@@ -162,9 +167,10 @@ module dsp_fir_port #(
     end
   end
 
-  // --- sample stream: pop a sample, and the clock after, give it to the core and keep the core's result ---
+  // --- sample stream: pop a sample, and the clock after, give it to the core ---
+  // A sample's result comes about 8 clocks after the pop, so the port keeps 16 places free for the results on their way.
   wire active    = owned_i && run_q && !coef_busy;
-  wire out_space = (out_level < (FifoDepthLog2 + 1)'(Depth - 2));
+  wire out_space = (out_level < (FifoDepthLog2 + 1)'(Depth - 16));
   assign sample_pop     = active && !in_empty && out_space;
   assign sample_valid_o = sample_valid_q;
   assign sample_o       = in_data;
@@ -177,6 +183,12 @@ module dsp_fir_port #(
     end else begin
       sample_valid_q <= sample_pop;
     end
+  end
+
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if (!rst_ni)                 ignore_q <= '0;
+    else if (flush)              ignore_q <= 4'd8;
+    else if (ignore_q != 4'd0)   ignore_q <= ignore_q - 4'd1;
   end
 
   // --- registers ---

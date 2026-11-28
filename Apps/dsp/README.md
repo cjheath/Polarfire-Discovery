@@ -36,8 +36,7 @@ A stream goes through FIFOs of 1024 words, so your program does not have to keep
 waiting, and stop, without losing anything, when the result FIFO is nearly full. `OUT_WATERMARK` and `IN_LOW` raise the interrupt when you
 want to wait for results or for room, and `SAMPLE_OVERRUN`, `RESULT_UNDERFLOW` and `RESULT_OVERFLOW` tell you when you pushed too much or read too much.
 
-**Timing of the results.** FIR result k is the filter's output before sample k enters it: the sum over t of h[t] times x[k - 46 - t], then bits 29 to 14
-(the demo's own output n is result n - 1). The first 172 results depend on what went through the filter before. The FFT takes 256 samples a frame. Queue
+**Timing of the results.** After a coefficient load, the FIR gives no result for the first 39 samples (`fir::Latency`), and then one result for each sample. Result j is the filter's output j: the sum over t of h[t] times x[j - t], then bits 29 to 14 of the 48-bit sum. So n samples give n - 39 results, and you push 39 more samples (zeros do) to get the last results out. The results do not depend on when the samples arrive. The first 126 results depend on what went through the filter before. A coefficient load or a reset of the cores (an owner change) starts the count of 39 again, and stopping RUN does not. The demo's own output n is result n - 47 (`fir::DemoDelay`). The FFT takes 256 samples a frame. Queue
 whole frames; several frames can wait in the FIFO.
 
 ## The streaming FFT, and the measurement registers
@@ -75,7 +74,7 @@ make -C vendor_sim run-both     # both FFT cores in one project, the demo's UART
 
 They write the script of bus accesses with `vendor_sim.py commands`, play it in `vendor_sim_tb.sv`, and check the log with `vendor_sim.py
 compare`, which searches for the FIR's delay and the FFT's rotation instead of assuming them, so a core that differs shows what it does.
-The runs confirm what `dsp.hpp` says: FIR result k is the filter's output before sample k, with a delay of 46 samples, and bin 0 comes first.
+The runs confirm what `dsp.hpp` says: FIR result j is the filter's output j, whether the samples arrive on every clock or with gaps between them, and bin 0 comes first.
 
 ## Load the overlay, and switch between the demo and your program
 
@@ -136,18 +135,12 @@ The command that `make run-test` runs on the board, for when you are logged in t
 `dsp_test` measures the cores' clock first, then runs the tests of `dsp_tests.hpp`. With the demo's logic in charge after reset, the AN5165 tools
 of `../../AN5165.py` work as before (`DSP_MUX=no` is the build for the case where the pin multiplexer misbehaves, and it leaves them out).
 
+## Measured on the board
+
+The image with `DSP=yes DSP_STREAM=yes` passes all 45 checks of `dsp_test`. The cores' clock measures 200.019 MHz, the FFT takes 1116 clocks, the FIR matches the convolution whether the samples arrive together or one at a time, all 303 FFT vectors and the streaming FFT pass (the largest difference from the transform is 0.9 counts), and the demo works before and after software uses the cores (`hw-run` in `../../AN5165.py`, and `hw-replay` with 303 of 303 vectors). The hub test and the board tour pass with the DSP block in the design.
+
 ## What is not done
 
-- **The FIR's results line up differently when its input has gaps (known defect, not fixed).** The values are right, but the delay between a
-  sample and its result is 46 samples when the FIR gets every sample on consecutive clocks (the demo does, and so does a run whose samples all
-  wait in the FIFO before RUN), and 39 samples when any gap separates the samples (a CPU that writes `SAMPLE` one at a time always makes gaps, whether
-  they are 100 ns or 200 us long). A run that starts gapless and goes gapped changes its delay in the middle. `vendor_sim/` with Microchip's
-  [RTL](../../Acronyms.md#rtl) shows the same delays, so the cause is the core and not the board. `dsp_tests.hpp` expects 46, so "every FIR case matches from result 173 on"
-  fails on the board, and passes in `make sim` because the clone FIR has a fixed delay of 46. Every other check passes on the board.
-  Until the port makes the alignment independent of the timing, take the delay from a run of your own: send an impulse and see where the
-  response starts.
-- **One board run so far (2026-11-28, image `dsp-stream`).** The core clock measured 199.997 MHz, the FFT took 1116 clocks, all 303 FFT vectors and
-  the streaming FFT passed, the demo worked before and after software used the cores, and the hub and the tour passed as before.
 - **The simulations use cores in simulation.** `make sim` uses the clone cores of `../../CoreIP`, and `vendor_sim/` uses Microchip's own RTL. Neither
   tells you that the cores meet timing at 200 MHz on the chip: the build's timing report does.
 - **The streaming FFT has a scale of 1/512 and no automatic scaling.** A quiet signal loses resolution. Another schedule needs other `STAGE_n` in

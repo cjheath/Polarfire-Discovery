@@ -217,7 +217,7 @@ void checkDemoRun(SimBus &bus, const DemoRun &run, const dsp::FirCase &c, const 
     if (!run.complete) return;
     std::size_t wrong = 0;
     for (std::size_t n = dsp::FirSettled + 1; n < 1024; ++n)
-        if (run.fir[n] != c.expected[n - 1]) ++wrong;
+        if (run.fir[n] != c.expected[n - dsp::fir::DemoDelay]) ++wrong;
     std::snprintf(what, sizeof what, "(simulation) %s: the demo's FIR results match the expected ones", when);
     check(wrong == 0, what);
 
@@ -268,14 +268,17 @@ int main(int argc, char **argv)
     // The interrupt pin follows the FIR's watermark.
     dsp::setOwner(bus, dsp::Owner::Linux);
     check(bus.softwareOwns(), "(simulation) the owner pin shows software");
+    const std::int16_t noCoefficients[dsp::NumCoefficients] = {};
     dsp::fir::flush(bus);
+    (void)dsp::fir::loadCoefficients(bus, noCoefficients);
     dsp::fir::setOutWatermark(bus, 3);
     dsp::fir::enableInterrupts(bus, dsp::irq::OutWatermark);
     check(!bus.irqPin(), "(simulation) the interrupt pin is low with no results");
-    const std::int16_t samples[4] = {5, 6, 7, 8};
+    std::int16_t samples[4 + dsp::fir::Latency] = {};
+    for (std::size_t i = 0; i < 4 + dsp::fir::Latency; ++i) samples[i] = static_cast<std::int16_t>(5 + i);
     std::int16_t got[4];
     dsp::fir::run(bus, true);
-    dsp::fir::pushSamples(bus, samples, 4);
+    dsp::fir::pushSamples(bus, samples, 4 + dsp::fir::Latency);
     bus.run(40);
     check(bus.irqPin(), "(simulation) the interrupt pin rises at the watermark");
     dsp::fir::pullResults(bus, got, 4);

@@ -22,7 +22,7 @@ struct TestOptions {
     unsigned maxFirCases   = 0;    // 0 runs every FIR case
 };
 
-// The results before this one depend on what went through the filter earlier: 127 taps and a delay of 46 samples.
+// The results before this one depend on what went through the filter earlier: 127 taps, and the demo's delay of 47 results.
 constexpr std::size_t FirSettled = 173;
 
 // The largest difference, in counts, between bins and the transform of the frames divided by StreamScale (a direct sum, which is slow and
@@ -167,14 +167,37 @@ template <class Bus> int runTests(Bus& bus, const TestOptions& options)
             const bool loaded = fir::loadCoefficients(bus, c.coefficients.data());
             const bool done = loaded && fir::process(bus, c.samples.data(), got.data(), c.samples.size());
             std::size_t wrong = 0;
-            for (std::size_t k = FirSettled; done && k < got.size(); ++k)
+            for (std::size_t k = FirSettled; done && k < c.samples.size() - fir::Latency; ++k)
                 if (got[k] != c.expected[k]) ++wrong;
             if (done && wrong == 0) ++firPassed;
             else std::printf("      FIR case %u: %zu results differ from the expected ones%s\n", firCases - 1, wrong, done ? "" : " (the stream stalled)");
         }
-        check(firCases > 0 && firPassed == firCases, "every FIR case matches from result 173 on");
+        check(firCases > 0 && firPassed == firCases, "every FIR case matches the convolution from result 173 on");
         std::printf("      %u FIR cases\n", firCases);
         check((fir::irqStatus(bus) & (irq::SampleOverrun | irq::ResultUnderflow | irq::CoefError)) == 0, "the FIR streams raised no error flag");
+
+        // The results do not depend on when the samples arrive: one sample at a time, with bus accesses between the samples.
+        if (!vectors.fir.empty()) {
+            const FirCase& c = vectors.fir[0];
+            const std::size_t valid = c.samples.size() - fir::Latency;
+            std::vector<std::int16_t> got(valid);
+            fir::flush(bus);
+            const bool loaded = fir::loadCoefficients(bus, c.coefficients.data());
+            fir::run(bus, true);
+            std::size_t pulled = 0;
+            for (std::size_t i = 0; loaded && i < c.samples.size(); ++i) {
+                fir::pushSamples(bus, c.samples.data() + i, 1);
+                for (int pause = 0; pause < 3; ++pause) (void)fir::status(bus);
+                pulled += fir::pullResults(bus, got.data() + pulled, valid - pulled);
+            }
+            for (unsigned idle = 0; pulled < valid && idle < 100000; ++idle) pulled += fir::pullResults(bus, got.data() + pulled, valid - pulled);
+            std::size_t wrong = 0;
+            for (std::size_t k = FirSettled; pulled == valid && k < valid; ++k)
+                if (got[k] != c.expected[k]) ++wrong;
+            check(loaded && pulled == valid && wrong == 0, "the FIR's results are the same when the samples arrive one at a time");
+            fir::run(bus, false);
+            fir::flush(bus);
+        }
 
         unsigned fftCount = 0, fftPassed = 0;
         std::vector<std::int16_t> re(FftPoints), im(FftPoints);
@@ -265,17 +288,23 @@ template <class Bus> int runTests(Bus& bus, const TestOptions& options)
         sfft::run(bus, false);
     }
 
-    // The FIR stops, and loses nothing, when its results are not read.
+    // The FIR stops, and loses nothing, when its results are not read. A coefficient load starts the count of the first Latency samples again.
     {
+        const std::int16_t noCoefficients[NumCoefficients] = {};
         fir::flush(bus);
+        (void)fir::loadCoefficients(bus, noCoefficients);
         std::vector<std::int16_t> ramp(depth);
         for (std::size_t i = 0; i < ramp.size(); ++i) ramp[i] = static_cast<std::int16_t>(i);
         fir::run(bus, true);
         const std::size_t queued = fir::pushSamples(bus, ramp.data(), ramp.size());
         for (int i = 0; i < 200; ++i) (void)fir::status(bus);
-        const std::uint32_t in = fir::inLevel(bus), out = fir::outLevel(bus);
         check(queued == depth, "a whole FIFO of samples queues");
-        check(in + out == depth && out >= depth - 4 && out <= depth && in <= 4, "the FIR stops when the result FIFO is nearly full, and no sample is lost");
+        check(fir::inLevel(bus) == 0 && fir::outLevel(bus) == depth - fir::Latency, "a whole FIFO of samples gives that many results less the latency");
+        const std::size_t more = fir::pushSamples(bus, ramp.data(), 100);
+        for (int i = 0; i < 200; ++i) (void)fir::status(bus);
+        const std::uint32_t in = fir::inLevel(bus), out = fir::outLevel(bus);
+        check(more == 100 && in > 0 && in + out + fir::Latency == depth + 100 && out >= depth - 16 && out <= depth - 6,
+              "the FIR stops when the result FIFO is nearly full, and no sample is lost");
         check((fir::irqStatus(bus) & irq::SampleOverrun) == 0, "no overrun flag from a full stream");
         fir::run(bus, false);
         fir::flush(bus);
@@ -304,14 +333,17 @@ template <class Bus> int runTests(Bus& bus, const TestOptions& options)
 
     // The interrupt summary follows the watermark of the FIR's results.
     {
+        const std::int16_t noCoefficients[NumCoefficients] = {};
         fir::flush(bus);
+        (void)fir::loadCoefficients(bus, noCoefficients);
         fir::setOutWatermark(bus, 4);
         fir::enableInterrupts(bus, irq::OutWatermark);
         check((irqSummary(bus) & 1u) == 0, "the FIR's interrupt is quiet with no results");
-        const std::int16_t samples[6] = {10, 20, 30, 40, 50, 60};
+        std::int16_t samples[6 + fir::Latency] = {};
+        for (std::size_t i = 0; i < 6 + fir::Latency; ++i) samples[i] = static_cast<std::int16_t>(10 * (i + 1));
         std::int16_t got[6];
         fir::run(bus, true);
-        fir::pushSamples(bus, samples, 6);
+        fir::pushSamples(bus, samples, 6 + fir::Latency);
         for (int i = 0; i < 100; ++i) (void)fir::status(bus);
         check((irqSummary(bus) & 1u) != 0, "the FIR's interrupt rises at the watermark");
         fir::pullResults(bus, got, 6);

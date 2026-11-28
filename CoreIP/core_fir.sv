@@ -14,7 +14,7 @@
 //     so the delay line and pipeline keep their contents between runs.
 //   - result_o is the full-precision sum, sign-extended to 48 bits:
 //
-//         result_o = sum over t of h[t] * x[count - 46 - t]
+//         result_o = sum over t of h[t] * x[count - OutputDelay - t]   (OutputDelay is 46 unless a parameter says otherwise)
 //
 //     where count is the number of samples accepted so far and x[count - 1]
 //     is the newest. Samples before the first are zero.
@@ -38,7 +38,9 @@
 // result mixes old and new coefficients, because samples already in the
 // pipeline were multiplied earlier. The AN5165 design never looks at those.
 
-module core_fir (
+module core_fir #(
+  parameter int unsigned OutputDelay = 46   // samples between input and output; at least PipelineDepth + 1
+) (
   input  logic               clk_i,
   input  logic               rst_ni,
 
@@ -54,7 +56,6 @@ module core_fir (
 
   localparam int unsigned NumUniqueCoefficients = 64;
   localparam int unsigned NumTaps               = 2 * NumUniqueCoefficients - 1;   // 127
-  localparam int unsigned OutputDelay           = 46;
   localparam int unsigned PipelineDepth         = 8;
   // Delay-line position of tap t's sample when the pipeline starts: the
   // newest sample is position 0, and the pipeline's delay is cancelled.

@@ -62,6 +62,7 @@ module PFSOC_DSP_SHARED_TOP #(
 
   // Outputs of the cores.
   logic [47:0] fir_sum;
+  logic        fir_output_valid;
   logic [15:0] fir_output_word;
   assign fir_output_word = fir_sum[29:14];
   logic [15:0] fft_output_real, fft_output_imaginary;
@@ -75,7 +76,7 @@ module PFSOC_DSP_SHARED_TOP #(
     .access_i(access), .write_i(write), .addr_i(addr), .wdata_i(wdata), .done_o(done), .rdata_o(rdata), .err_o(err),
     .linux_owns_o, .restart_o(restart),
     .fir_coef_valid_o(sw_coef_valid), .fir_coef_o(sw_coef), .fir_coef_on_o(sw_coef_on),
-    .fir_sample_valid_o(sw_sample_valid), .fir_sample_o(sw_sample), .fir_result_i(fir_output_word),
+    .fir_sample_valid_o(sw_sample_valid), .fir_sample_o(sw_sample), .fir_result_i(fir_output_word), .fir_result_valid_i(fir_output_valid),
     .fft_sample_valid_o(sw_fft_valid), .fft_sample_re_o(sw_fft_re), .fft_sample_im_o(sw_fft_im),
     .fft_accepting_i(fft_buffer_ready), .fft_read_outp_o(sw_read_outp),
     .fft_out_valid_i(fft_output_valid), .fft_out_ready_i(fft_output_ready),
@@ -146,7 +147,6 @@ module PFSOC_DSP_SHARED_TOP #(
   logic        fft_input_valid;
   logic        fft_write_enable;
   logic [7:0]  fft_write_address;
-  logic        unused_fir_output_valid;
   logic        unused_fft_pong;
   logic        unused_fir_sum_bits;
   assign unused_fir_sum_bits = &{1'b0, fir_sum[47:30], fir_sum[13:0]};
@@ -258,7 +258,7 @@ module PFSOC_DSP_SHARED_TOP #(
     .DATAI      (linux_owns_o ? sw_sample       : sample_read_data),
     .DATAI_VALID(linux_owns_o ? sw_sample_valid : fir_sample_valid),
     .FIRO       (fir_sum),
-    .FIRO_VALID (unused_fir_output_valid)
+    .FIRO_VALID (fir_output_valid)
   );
 
   COREFFT_C0 u_fft (

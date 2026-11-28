@@ -217,7 +217,7 @@ module vendor_sim_tb;
     if (u_dut.fft_output_valid !== p_outv)       $fdisplay(fd_out, "E fft_out_valid %0d %b", cycle, u_dut.fft_output_valid);
     if (u_dut.sw_fft_valid !== p_fv)             $fdisplay(fd_out, "E fft_in_valid %0d %b", cycle, u_dut.sw_fft_valid);
     if (u_dut.sw_sample_valid !== p_sv)          $fdisplay(fd_out, "E fir_in_valid %0d %b", cycle, u_dut.sw_sample_valid);
-    if (u_dut.unused_fir_output_valid !== p_fiv) $fdisplay(fd_out, "E fir_out_valid %0d %b", cycle, u_dut.unused_fir_output_valid);
+    if (u_dut.fir_output_valid !== p_fiv)        $fdisplay(fd_out, "E fir_out_valid %0d %b", cycle, u_dut.fir_output_valid);
     if (u_dut.sfft_start !== p_ss)               $fdisplay(fd_out, "E sfft_start %0d %b", cycle, u_dut.sfft_start);
     if (u_dut.sfft_core_ready !== p_sf)          $fdisplay(fd_out, "E sfft_rfs %0d %b", cycle, u_dut.sfft_core_ready);
     if (u_dut.sfft_out_ready !== p_sr)           $fdisplay(fd_out, "E sfft_out_ready %0d %b", cycle, u_dut.sfft_out_ready);
@@ -233,7 +233,7 @@ module vendor_sim_tb;
     p_outv <= u_dut.fft_output_valid;
     p_fv   <= u_dut.sw_fft_valid;
     p_sv   <= u_dut.sw_sample_valid;
-    p_fiv  <= u_dut.unused_fir_output_valid;
+    p_fiv  <= u_dut.fir_output_valid;
   end
 
 endmodule

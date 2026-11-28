@@ -133,6 +133,9 @@ template <class Bus> void setOwner(Bus& bus, Owner who) { bus.write(reg::Owner, 
 
 namespace fir {
 
+constexpr unsigned Latency   = 39;   // samples that enter before the first result: n samples give n - Latency results
+constexpr unsigned DemoDelay = 47;   // the AN5165 demo's output n is result n - DemoDelay
+
 template <class Bus> void flush(Bus& bus)                    { bus.write(reg::fir::Control, control::Flush); }
 template <class Bus> void run(Bus& bus, bool on)             { bus.write(reg::fir::Control, on ? control::Run : 0); }
 template <class Bus> std::uint32_t status(Bus& bus)          { return bus.read(reg::fir::Status); }
@@ -180,20 +183,21 @@ template <class Bus> std::size_t pullResults(Bus& bus, std::int16_t *results, st
     return count;
 }
 
-// Streams n samples through the filter and collects n results (result k is the filter's output as sample k enters it). It sets RUN and
-// leaves it set. Returns false if the cores stop answering.
+// Streams n samples through the filter and collects the n - Latency results that they give: result j is the filter's output j (the samples
+// convolved with the 127 taps), however the samples arrive. It sets RUN and leaves it set. Returns false if the cores stop answering.
 template <class Bus> bool process(Bus& bus, const std::int16_t *samples, std::int16_t *results, std::size_t n)
 {
     run(bus, true);
+    const std::size_t want = n > Latency ? n - Latency : 0;
     std::size_t sent = 0, got = 0;
-    for (unsigned idle = 0; got < n && idle < 100000;) {
+    for (unsigned idle = 0; got < want && idle < 100000;) {
         const std::size_t pushed = sent < n ? pushSamples(bus, samples + sent, n - sent) : 0;
-        const std::size_t pulled = pullResults(bus, results + got, n - got);
+        const std::size_t pulled = pullResults(bus, results + got, want - got);
         sent += pushed;
         got += pulled;
         idle = (pushed || pulled) ? 0 : idle + 1;
     }
-    return got == n;
+    return got == want;
 }
 
 }  // namespace fir
