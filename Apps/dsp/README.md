@@ -10,7 +10,7 @@ Nothing here uses the demo's UART, so you can have your own use for it later. Th
 |---|---|
 | `dsp.hpp` | `namespace dsp`: the register map (`dsp::reg`, `dsp::irq`, `dsp::status`) and functions: `setOwner`, `fir::loadCoefficients`, `fir::process`, `fft::transform`, and the lower-level `pushSamples` and `pullResults` that you use for a continuous stream. It depends on nothing but `<cstdint>` |
 | `dsp_tests.hpp` | `dsp::runTests(bus, options)`: the tests, written for any bus. They compare results with the vectors |
-| `dsp_test.cpp` | the board program: `UioBus` (from `../hub/uio_bus.hpp`) plus `runTests` |
+| `dsp_test.cpp` | the board program: `UioBus` (from `../common/uio_bus.hpp`) plus `runTests` |
 | `dsp_owner.cpp` | the board program that shows or sets the owner of the cores: `dsp_owner status`, `demo` or `linux` |
 | `tools/export_vectors.py` | writes the vector file: the 303 FFT windows that the board captured, with the bins of the FFT model, and five FIR cases |
 | `dsp.dtso` | the device-tree overlay for the [DSP](../../Acronyms.md#dsp)'s [UIO](../../Acronyms.md#uio) device (slot 6 of FIC3, interrupt `MSS_INT_F2M[16]`) |
@@ -114,8 +114,7 @@ make owner STATE=demo BOARD=root@<address>                         # the demo's 
   streams samples through the FIFOs of the FIR and the FFTs.
 - **`demo`:** the demo's logic runs again and has the UART pins. Send the demo its connect byte again: it answers that byte once after each reset.
   `dsp_test` takes the cores at its start and gives them back when it ends.
-- **`/dev/mem` does not work for this** on the board's kernel (it is built with `CONFIG_IO_STRICT_DEVMEM`), and the image has no `devmem`
-  command, which is why `dsp_owner` exists.
+- **`dsp_owner` needs only the overlay's UIO device.** It does not use `/dev/mem`, so it works on a kernel that blocks `/dev/mem` as well.
 
 ## Run it on the board
 
@@ -147,4 +146,3 @@ The image with `DSP=yes DSP_STREAM=yes` passes all 45 checks of `dsp_test`. The 
   `../../AN5165.hdl/libero/COREFFT_S0.tcl` (the generator ignores `SCALE_SCH`).
 - **Samples go in through the bus.** A write is about 100 ns, so a continuous stream at the rate of the cores needs a [DMA](../../Acronyms.md#dma) or a fabric source and sink
   in place of the register `SAMPLE` and `RESULT`: the FIFOs and the cores' control stay as they are.
-- `dsp_test.cpp` takes `UioBus` from `../hub/uio_bus.hpp`. It belongs in a folder that both apps share.

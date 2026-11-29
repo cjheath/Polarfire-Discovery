@@ -159,4 +159,4 @@ ports:
 
 console:
 	@test -c "$(PORT)" || { echo "No console port. make ports lists them; set PORT=/dev/ttyUSBn"; exit 1; }
-	$(PYTHON) -m serial.tools.miniterm $(PORT) $(BAUD)
+	$(PYTHON) -m serial.tools.miniterm --eol CR $(PORT) $(BAUD)

@@ -76,15 +76,16 @@ Buildroot runs in a container of the image, with the compiler that the image alr
 stopped or changed build continues when you run `make build-linux` again. When you have checked that the image boots, `make discard-linux-build` removes the
 container and its 15 GB.
 
-Besides Microchip's `mpfs_discovery_kit_defconfig`, the build applies two fragments from this folder:
+Besides Microchip's `mpfs_discovery_kit_defconfig`, the build applies three fragments from this folder:
 
 - `external-toolchain.fragment` points Buildroot at the image's compiler.
-- `development.fragment` adds tools for working on the board (`gdbserver`, `lsof`, `htop`, `nano`, `rsync`, the `libgpiod` and `spi-tools` programs, `usbutils`,
-  `dtc`, `ethtool`, `tcpdump` and `iperf3`), turns off `ccache`, makes the root file system image 512 MB, and adds `rootfs-overlay/`. The overlay stops a failed
-  check of the root file system from putting the board in Emergency Mode (see below). `strace` is missing: the version in this Buildroot release does not
+- `kernel.fragment` turns off `CONFIG_STRICT_DEVMEM` and `CONFIG_IO_STRICT_DEVMEM`, so `/dev/mem` reaches the registers of the fabric blocks.
+- `development.fragment` adds tools for working on the board (`gdbserver`, `lsof`, `htop`, `nano`, `rsync`, `memtool`, the `libgpiod` and `spi-tools` programs, `usbutils`,
+  `dtc`, `ethtool`, `tcpdump` and `iperf3`), turns off `ccache`, makes the root file system image 512 MB, names `kernel.fragment`, and adds `rootfs-overlay/`. The overlay stops a failed
+  check of the root file system from putting the board in Emergency Mode (see below), and sets `LLMNR=no` in `systemd-resolved` so that a name with no dot (`ping pf`) goes straight to DNS. `strace` is missing: the version in this Buildroot release does not
   compile against the kernel headers of Microchip's kernel.
 
-The image has not been booted on the board yet.
+On the board, `memtool md -l -s /dev/mem 0x60010000+0x10` reads the fabric DMA controller's version register (`00020064`). Make that your first check of a new card.
 
 ### On your computer (`BUILD_IN=host`)
 

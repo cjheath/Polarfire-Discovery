@@ -12,7 +12,7 @@
 #include <cstring>
 #include <thread>
 
-#include "../hub/uio_bus.hpp"
+#include "../common/uio_bus.hpp"
 #include "dsp_tests.hpp"
 
 int main(int argc, char **argv)

@@ -6,10 +6,10 @@ interrupt, and the [DIP](../../Acronyms.md#dip) switches and push buttons (`../.
 | File | What it is |
 |---|---|
 | `hub.hpp` | `namespace hub`: the register map (`hub::reg`, `hub::irq`) and functions such as `hub::counter(bus)` and `hub::armTimer(bus, counts)`. It depends on nothing but `<cstdint>` |
-| `uio_bus.hpp` | `UioBus`, a bus for the board: it maps `/dev/uioN` at the offset that the kernel reports for the block ([UIO](../../Acronyms.md#uio) maps whole pages, and the hub is at `0x500` in its page), and a thread waits for the interrupt, so `waitInterrupt(timeoutMs)` does not need `poll` |
+| `../common/uio_bus.hpp` | `UioBus`, a bus for the board (shared with the other apps): it maps `/dev/uioN` at the offset that the kernel reports for the block ([UIO](../../Acronyms.md#uio) maps whole pages, and the hub is at `0x500` in its page), and a thread waits for the interrupt, so `waitInterrupt(timeoutMs)` does not need `poll` |
 | `hub_tests.hpp` | `hub::runTests(bus, options)`: the tests, written for any bus |
 | `hub_test.cpp` | the board program: `UioBus` plus `runTests` |
-| `hub.dtso`, `load_overlay.sh` | the device-tree overlay that adds the hub's UIO device to the running kernel, and the script that loads it |
+| `hub.dtso` | the device-tree overlay that adds the hub's UIO device to the running kernel; `../common/load_overlay.sh` loads it |
 | `sim/` | the same tests on the [HDL](../../Acronyms.md#hdl): a Verilator model of `hub_regs`, and a C++ harness with a `SimBus` |
 
 A bus is any type with `std::uint32_t read(std::uint32_t offset)` and `void write(std::uint32_t offset, std::uint32_t value)`, where the offset counts bytes

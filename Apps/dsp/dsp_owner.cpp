@@ -10,7 +10,7 @@
 #include <cstring>
 #include <string>
 
-#include "../hub/uio_bus.hpp"
+#include "../common/uio_bus.hpp"
 #include "dsp.hpp"
 
 namespace {

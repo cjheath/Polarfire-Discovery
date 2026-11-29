@@ -1,6 +1,6 @@
 """host_uart.py sends data both ways between the host and two UARTs of the Discovery Kit through the board's USB cable.
 
-    python3 host_uart.py root@10.10.3.223          # run it on the computer that the board's USB cable plugs into
+    python3 host_uart.py root@<address>           # run it on the computer that the board's USB cable plugs into
 
 The host reaches the board with ssh (the key must work without a password). The two UARTs:
 

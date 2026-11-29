@@ -1,0 +1,4 @@
+# Added to the kernel configuration of Microchip's mpfs_discovery_kit_defconfig (development.fragment names this file in
+# BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES). /dev/mem reaches the registers of the fabric blocks, so memtool works on them.
+# CONFIG_STRICT_DEVMEM is not set
+# CONFIG_IO_STRICT_DEVMEM is not set

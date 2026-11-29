@@ -7,21 +7,24 @@
 #   make sim                   run the same tests on the HDL in a Verilator model (needs Verilator 5 here, and no Docker)
 #   make sim-selftest          check that those tests fail on a model with a deliberate fault
 
+# hub_test.cpp includes ../common/uio_bus.hpp, so the container needs ../common next to /work.
+EXTRA_MOUNTS ?= $(abspath ../common):/common:ro
+
 include ../apps.mk
 
 .DEFAULT_GOAL := all
 .PHONY: all load sim sim-selftest clean
 all: hub_test hub.dtbo
 
-hub_test: hub_test.cpp hub.hpp hub_tests.hpp uio_bus.hpp
+hub_test: hub_test.cpp hub.hpp hub_tests.hpp ../common/uio_bus.hpp
 
 # The two -W options: dtc cannot see the parent's address cells in an overlay, so it warns about a register layout that is right.
 hub.dtbo: hub.dtso
 	$(IN_CONTAINER) dtc -@ -I dts -O dtb -Wno-reg_format -Wno-avoid_default_addr_size -o hub.dtbo hub.dtso
 
-load: hub.dtbo load_overlay.sh
+load: hub.dtbo ../common/load_overlay.sh
 	ssh $(SSH_OPTS) $(BOARD) 'cat >/tmp/hub.dtbo' <hub.dtbo
-	ssh $(SSH_OPTS) $(BOARD) 'cat >/tmp/load_overlay.sh' <load_overlay.sh
+	ssh $(SSH_OPTS) $(BOARD) 'cat >/tmp/load_overlay.sh' <../common/load_overlay.sh
 	ssh $(SSH_OPTS) $(BOARD) sh /tmp/load_overlay.sh /tmp/hub.dtbo
 
 sim:

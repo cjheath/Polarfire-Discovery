@@ -10,8 +10,8 @@
 #   make sim                   run the same tests on the HDL in a Verilator model (needs Verilator 5 here, and no Docker)
 #   make sim-selftest          check that those tests fail on models with deliberate faults
 
-# dsp_test.cpp includes ../hub/uio_bus.hpp, so the container needs ../hub next to /work.
-EXTRA_MOUNTS ?= $(abspath ../hub):/hub:ro
+# dsp_test.cpp includes ../common/uio_bus.hpp, so the container needs ../common next to /work.
+EXTRA_MOUNTS ?= $(abspath ../common):/common:ro
 
 include ../apps.mk
 
@@ -21,8 +21,8 @@ PYTHON ?= ../../.venv/bin/python
 .PHONY: all vectors load unload owner run-test sim sim-selftest clean
 all: dsp_test dsp_owner dsp.dtbo
 
-dsp_test: dsp_test.cpp dsp.hpp dsp_tests.hpp ../hub/uio_bus.hpp
-dsp_owner: dsp_owner.cpp dsp.hpp ../hub/uio_bus.hpp
+dsp_test: dsp_test.cpp dsp.hpp dsp_tests.hpp ../common/uio_bus.hpp
+dsp_owner: dsp_owner.cpp dsp.hpp ../common/uio_bus.hpp
 
 # The two -W options: dtc cannot see the parent's address cells in an overlay, so it warns about a register layout that is right.
 dsp.dtbo: dsp.dtso
@@ -34,9 +34,9 @@ build/dsp_vectors.bin: tools/export_vectors.py ../../CoreIP/test/data/corefft_go
 	mkdir -p build
 	$(PYTHON) tools/export_vectors.py build/dsp_vectors.bin
 
-load: dsp.dtbo ../hub/load_overlay.sh
+load: dsp.dtbo ../common/load_overlay.sh
 	ssh $(SSH_OPTS) $(BOARD) 'cat >/tmp/dsp.dtbo' <dsp.dtbo
-	ssh $(SSH_OPTS) $(BOARD) 'cat >/tmp/load_overlay.sh' <../hub/load_overlay.sh
+	ssh $(SSH_OPTS) $(BOARD) 'cat >/tmp/load_overlay.sh' <../common/load_overlay.sh
 	ssh $(SSH_OPTS) $(BOARD) sh /tmp/load_overlay.sh /tmp/dsp.dtbo dsp
 
 unload:

@@ -9,7 +9,7 @@
 #include <cstring>
 
 #include "hub_tests.hpp"
-#include "uio_bus.hpp"
+#include "../common/uio_bus.hpp"
 
 int main(int argc, char **argv)
 {
