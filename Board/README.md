@@ -521,6 +521,17 @@ MMUART_0, go through a multiplexer in the block: the demo's UART has them after 
 the check at the end fails if a script changed. It also splits `MSS_INT_F2M[16]` off the tied-off slice `[58:16]`, and it needs the AN5165 design
 files (`make -C ../AN5165.hdl fetch-microchip`) for the scripts that generate the vendor cores.
 
+Two more options add to the DSP port, and the build below uses both:
+`make ref-build REF_DEMO= REF_HSS=yes HUB=yes DSP=yes DSP_STREAM=yes DSP_DMA=yes REF_BUILD=build/dsp-dma2`.
+
+- `DSP_STREAM=yes` adds Microchip's streaming FFT beside the buffered one, and a link bit that feeds the FIR's results into it.
+- `DSP_DMA=yes` adds an AXI4 window of 16 KB at 0x6002_0000 (slave 2 of the FIC0 interconnect, `dsp/dma_*.tcl`) that the fabric DMA controller uses to stream samples into the FIR and the streaming FFT and
+  results out of them (`../Apps/dsp/README.md`, "The DMA window, and the link" and "Streaming with `dsp::Stream`"). It also adds counters of clipped samples and overflowing results to each port. The window's
+  clock crossing is `dsp/sdc.tcl`'s second clock group; the FIC0 clock is the bus side.
+
+Program the job with `make program REF_BUILD=build/dsp-dma2 CONFIRM=yes` (the board's own tools are `ssh root@<address>` and `make load load-window` in `../Apps/dsp`, then `dsp_test` and `dma_stream_test`).
+The build meets timing at 200 MHz with about 0.6 ns to spare, and the tests in `../Apps/dsp` pass on it.
+
 ## References
 
 Microchip publishes these documents at the following locations, which the tags above refer to.

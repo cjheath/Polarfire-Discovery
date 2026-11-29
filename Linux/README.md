@@ -7,7 +7,8 @@ targets, and set up [Libero](../Acronyms.md#libero) and the programmer first (se
 ## What has been tested
 
 A board has booted the **[Buildroot](../Acronyms.md#buildroot) image** (`LINUX=built`, Linux 6.18) from a microSD card, with the base design
-that `../Board/` builds, and it joined a [LAN](../Acronyms.md#lan) by [DHCP](../Acronyms.md#dhcp) and accepted an [SSH](../Acronyms.md#ssh) login. Nothing else here has run on a board yet:
+that `../Board/` builds, and it joined a [LAN](../Acronyms.md#lan) by [DHCP](../Acronyms.md#dhcp) and accepted an [SSH](../Acronyms.md#ssh) login. The apps in `../Apps` (the hub tests, the
+DSP tests and the DMA streaming tests) run on this image, through the UIO devices that the overlays in `../Apps` load. Nothing else here has run on a board yet:
 the prebuilt [Yocto](../Acronyms.md#yocto) image (`LINUX=prebuilt`, the default of the fetch targets) and Microchip's prebuilt jobs are
 untested. The section [Building the newest Linux](#building-the-newest-linux) is the tested route.
 
@@ -218,7 +219,11 @@ mount -o remount,ro /
 reboot -f
 ```
 
-**What causes it.** The image grows its root file system to fill the card on first boot (`x-systemd.growfs` in `/etc/fstab`). A card that fails a read
+**Read errors from the card.** If the console shows `I/O error, dev mmcblk0` during boot, followed by `EXT4-fs error` and `Remounting filesystem read-only`, `sshd` does not start and ssh
+refuses connections although the board answers ping. This happened after programming a new job, and the board came up again after a power cycle. A file system that remounted
+read-only may need the repair below. Run `dmesg | grep -c "I/O error"` after each boot: it should print 0.
+
+**What causes the resize problem.** The image grows its root file system to fill the card on first boot (`x-systemd.growfs` in `/etc/fstab`). A card that fails a read
 in the area it grows into aborts the resize, leaves the file system with an invalid resize inode, and the next boot's check refuses to repair it. Pulling power in the
 middle of the first boot can do the same. Run `poweroff` and wait for the board to halt before you unplug it, and write the card from a good source.
 

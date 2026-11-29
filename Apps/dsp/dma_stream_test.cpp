@@ -17,71 +17,20 @@
 #include <vector>
 
 #include <fcntl.h>
-#include <poll.h>
 #include <sys/mman.h>
 #include <unistd.h>
 
+#include "../common/dma_controller.hpp"
 #include "../common/uio_bus.hpp"
 #include "dsp.hpp"
+#include "dsp_stream.hpp"
 #include "dsp_tests.hpp"
 
 namespace {
 
-constexpr std::uint32_t RegStart = 0x04, RegInt0Status = 0x10, RegInt0Mask = 0x14, RegInt0Clear = 0x18, RegDesc0 = 0x60;
-// DESCRIPTOR_VALID, DEST_DATA_READY, SOURCE_DATA_VALID, INTR_ON_PROCESS, and incrementing destination and source.
-constexpr std::uint32_t Armed = (1u << 15) | (1u << 14) | (1u << 13) | (1u << 12) | (1u << 2) | 1u;
 constexpr std::uint32_t DdrNonCached = 0xC8000000u;   // the physical address of /dev/udmabuf-ddr-nc0
-constexpr std::uint32_t FirWindow = 0x60020000u;
+constexpr std::uint32_t FirWindow = dsp::WindowBase;
 constexpr std::uint32_t OutputOffset = 0x4000;          // where in the DDR buffer the results go
-
-double microseconds(const timespec &a, const timespec &b) { return (b.tv_sec - a.tv_sec) * 1e6 + (b.tv_nsec - a.tv_nsec) * 1e-3; }
-
-class DmaController {
-public:
-    explicit DmaController(const char *path)
-    {
-        fd_ = ::open(path, O_RDWR | O_SYNC);
-        if (fd_ < 0) return;
-        void *map = ::mmap(nullptr, 0x1000, PROT_READ | PROT_WRITE, MAP_SHARED, fd_, 0);
-        if (map == MAP_FAILED) return;
-        regs_ = static_cast<volatile std::uint32_t *>(map);
-        regs_[RegInt0Mask / 4] = 0xF;   // without the mask, the controller stops after one copy
-    }
-    bool ok() const { return regs_ != nullptr; }
-
-    // One incrementing copy of bytes (a multiple of 4, at most 4096); waits for its interrupt. Returns the time it took in microseconds, or a negative number on an error.
-    double copy(std::uint32_t source, std::uint32_t destination, std::uint32_t bytes)
-    {
-        volatile std::uint32_t *d = regs_ + RegDesc0 / 4;
-        d[1] = bytes;
-        d[2] = source;
-        d[3] = destination;
-        d[4] = 0;
-        d[0] = Armed;
-        timespec t0, t1;
-        clock_gettime(CLOCK_MONOTONIC, &t0);
-        regs_[RegStart / 4] = 1;
-        pollfd p{fd_, POLLIN, 0};
-        if (::poll(&p, 1, 2000) <= 0) {
-            std::printf("  no interrupt within 2 s: status %08x\n", regs_[RegInt0Status / 4]);
-            return -1;
-        }
-        std::uint32_t events;
-        if (::read(fd_, &events, 4) != 4) return -1;
-        clock_gettime(CLOCK_MONOTONIC, &t1);
-        const std::uint32_t status = regs_[RegInt0Status / 4];
-        if (status & 0xE) {   // the kernel's handler clears only the completion event
-            std::printf("  error event: status %08x\n", status);
-            regs_[RegInt0Clear / 4] = status & 0xE;
-            return -1;
-        }
-        return microseconds(t0, t1);
-    }
-
-private:
-    int fd_ = -1;
-    volatile std::uint32_t *regs_ = nullptr;
-};
 
 }  // namespace
 
@@ -185,7 +134,51 @@ int main(int argc, char **argv)
         dsp::setLink(bus, false);
     }
 
-    // Both transfers together, on descriptors 0 and 1, would need the second descriptor: dsp::Stream will do that (see HANDOFF.md).
+    // dsp::Stream: blocks of samples in and results out on descriptors 0 and 1 together, compared with the registers' results for the same samples.
+    for (const unsigned block : {64u, 336u}) {
+        constexpr unsigned Blocks = 24;
+        const unsigned pairs = Blocks + dsp::Stream<UioBus>::Lag, total = pairs * block;
+        std::vector<std::int16_t> input(total, 0), expected(total - dsp::fir::Latency), results(block);
+        for (unsigned i = 0; i < Blocks * block; ++i) {
+            x = x * 1664525u + 1013904223u;
+            input[i] = static_cast<std::int16_t>(static_cast<int>((x >> 16) % 16001) - 8000);
+        }
+        char what[96];
+        std::snprintf(what, sizeof what, "the registers give the filter's results for %u blocks of %u samples", pairs, block);
+        check(freshFilter() && dsp::fir::process(bus, input.data(), expected.data(), total), what);
+        check(freshFilter(), "the filter loads its coefficients before the stream");
+        dsp::Stream<UioBus> stream(bus, dma, buffer, DdrNonCached, block);
+        bool streamed = stream.begin();
+        unsigned delivered = 0, wrong = 0;
+        timespec t0, t1;
+        clock_gettime(CLOCK_MONOTONIC, &t0);
+        for (unsigned b = 0; streamed && b < pairs; ++b) {
+            streamed = stream.submit(input.data() + b * block);
+            if (streamed && b >= 1) {   // collect the pair before this one, while this one runs
+                const auto got = stream.collect(results.data());
+                streamed = got != dsp::Stream<UioBus>::Result::Failed;
+                if (got == dsp::Stream<UioBus>::Result::Ok)
+                    for (unsigned i = 0; i < block; ++i) wrong += results[i] != expected[delivered * block + i];
+                delivered += got == dsp::Stream<UioBus>::Result::Ok;
+            }
+        }
+        if (streamed) {
+            const auto got = stream.collect(results.data());
+            streamed = got != dsp::Stream<UioBus>::Result::Failed;
+            if (got == dsp::Stream<UioBus>::Result::Ok) {
+                for (unsigned i = 0; i < block; ++i) wrong += results[i] != expected[delivered * block + i];
+                ++delivered;
+            }
+        }
+        clock_gettime(CLOCK_MONOTONIC, &t1);
+        const double seconds = (t1.tv_sec - t0.tv_sec) + (t1.tv_nsec - t0.tv_nsec) * 1e-9;
+        std::snprintf(what, sizeof what, "the stream runs %u blocks of %u samples without an error (error %d)", pairs, block, static_cast<int>(stream.error()));
+        check(streamed, what);
+        check(delivered == Blocks && wrong == 0, "and every result block equals the registers' results");
+        std::printf("      %u samples in %.2f ms: %.2f Msamples/s, %.0f us a block\n", total, seconds * 1e3, total / seconds * 1e-6, seconds / pairs * 1e6);
+        if (!streamed) break;   // the DMA controller may need a reboot
+    }
+
     dsp::setOwner(bus, dsp::Owner::An5165);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures == 0 ? 0 : 1;

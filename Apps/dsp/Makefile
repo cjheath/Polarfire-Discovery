@@ -23,7 +23,7 @@ all: dsp_test dsp_owner dma_stream_test dsp.dtbo dsp_window.dtbo
 
 dsp_test: dsp_test.cpp dsp.hpp dsp_tests.hpp ../common/uio_bus.hpp
 dsp_owner: dsp_owner.cpp dsp.hpp ../common/uio_bus.hpp
-dma_stream_test: dma_stream_test.cpp dsp.hpp ../common/uio_bus.hpp
+dma_stream_test: dma_stream_test.cpp dsp.hpp dsp_stream.hpp ../common/uio_bus.hpp ../common/dma_controller.hpp
 
 # The two -W options: dtc cannot see the parent's address cells in an overlay, so it warns about a register layout that is right.
 dsp.dtbo: dsp.dtso

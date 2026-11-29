@@ -87,6 +87,35 @@ The window and the link are checked in simulation: `make -C sim/dma_port` runs t
 (the window against the registers, the link, the FIR held back by a full FFT FIFO, and bus accesses that meet window accesses in the same clock). On the board, `dma_stream_test` runs the whole chain with the DMA controller: 1024 samples from DDR into the FIR window (about 150 microseconds), 986 results back out (about 90 microseconds, all equal to the
 registers' results), and, with the link on, the FIR's results into the real streaming FFT, whose three frames of bins differ from the transform by at most 1.0 counts.
 
+## Streaming with `dsp::Stream`
+
+`dsp_stream.hpp` runs the DMA controller for you: it sends blocks of samples from DDR into the FIR and takes the filter's results back to DDR, with descriptors 0 and 1 running together.
+You need a design with the DMA window and the counters (`DSP_DMA=yes`), the overlays loaded (`make load load-window`), and 8 KB of non-cached DDR, which `/dev/udmabuf-ddr-nc0` gives you
+at the physical address `0xC800_0000`.
+
+```
+dsp::Stream<UioBus> stream(bus, dma, buffer, 0xC8000000, 256);   // 256 samples a block
+stream.begin();                                                  // after dsp::fir::loadCoefficients
+for (each block) { stream.submit(samples); stream.collect(results); }
+```
+
+- **Each `submit()` starts one input transfer and one output transfer.** The input transfer sends this block to the FIR. The output transfer takes a block of results that already waits in the
+  FIR's result FIFO: the results of the block from `Lag` (2) submits earlier. The first two `collect()` calls return `NoResults`, and you send two blocks of zeros after your data to get the last results.
+  The FIR's 39 samples of latency fall inside that lag.
+- **`MaxBlock` is 336 samples, and a block is a multiple of 4.** At the start of a pair, the result FIFO holds about 2 blocks of results, and the input then adds a block: 3 blocks less 39 results must fit in the FIFO
+  (1024 words) with its margin of 16. A larger FIFO in the design would raise the limit.
+- **You can call `submit()` for the next block before `collect()` for the running one.** The copy of the samples into the idle input buffer then overlaps the running transfers. `submit()` fails if two pairs
+  are uncollected, because the third would overwrite the first's results.
+- **`submit()` and `collect()` wait for the data, not for the interrupts.** Two transfers that finish close together give one interrupt, so a pair is done when the controller reports no error, the last
+  result word has reached DDR (the output buffer's last word holds a marker before the transfer starts), and the result FIFO holds exactly the results that the samples sent so far have produced.
+  A sample that the window dropped therefore shows as a timeout, and `error()` returns `Timeout`, `Dma` (the controller reported an error: reboot the board, see above), `Window` (a port flagged an access) or `Usage`.
+- **How fast it goes.** On the board, 26 blocks of 64 samples run at 1.0 Msamples/s (64 microseconds a block), and 26 blocks of 336 at 2.16 Msamples/s (155 microseconds a block). Each pair costs about 50 microseconds
+  before its data moves, so a larger block is faster, and the FIFO depth limits it. Every result equals the one that the registers give.
+
+On the build machine, `make dma_stream_test` in this folder compiles the test, and `make run APP=dma_stream_test ARGS="/dev/uio2 /dev/uio1 1024" BOARD=root@<address>` copies it to the board and runs it
+(the board's own command is `/tmp/dma_stream_test /dev/uio2 /dev/uio1 1024`). Its last checks stream 26 blocks of 64 and of 336 samples through `dsp::Stream`.
+The stream covers the FIR; for the link, send the samples to the FIR window with `DmaController::copy` as `dma_stream_test` does.
+
 ## Counting overflow and clipping
 
 A radio wants to know how often its input is driven too hard, so that it can tell the analogue front end to turn the gain down: a few clipped samples are normal, and many are not.
