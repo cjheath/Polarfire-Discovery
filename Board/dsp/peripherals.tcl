@@ -10,6 +10,7 @@ hdl_core_add_bif -hdl_core_name {dsp_block} -bif_definition {APB:AMBA:AMBA2:slav
 "PREADY:PREADY" \
 "PSLVERR:PSLVERR" \
 "PSELx:PSEL" }
+__DSP_DMA_BIF__
 
 sd_create_scalar_port -sd_name ${sd_name} -port_name {DSP_REF_CLK} -port_direction {IN}
 sd_create_scalar_port -sd_name ${sd_name} -port_name {DSP_PAD_RX} -port_direction {IN}
@@ -29,3 +30,4 @@ sd_connect_pins -sd_name ${sd_name} -pin_names {"DSP_0:PAD_TX_O" "DSP_PAD_TX" }
 sd_connect_pins -sd_name ${sd_name} -pin_names {"DSP_0:MSS_TX_I" "DSP_MSS_TX" }
 sd_connect_pins -sd_name ${sd_name} -pin_names {"DSP_0:MSS_RX_O" "DSP_MSS_RX" }
 sd_connect_pins -sd_name ${sd_name} -pin_names {"DSP_0:IRQ_O" "DSP_IRQ" }
+__DSP_DMA_CONNECT__

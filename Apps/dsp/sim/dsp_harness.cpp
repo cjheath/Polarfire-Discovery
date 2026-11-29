@@ -83,6 +83,10 @@ private:
     void halfStep()
     {
         step_ = (step_ + 1) & 7;
+        if (++slowSteps_ == 8) {   // the slow clock (25 MHz) is one eighth of the cores' clock: it changes every 8 half steps
+            slowSteps_ = 0;
+            top_.slow_clk_i ^= 1;
+        }
         top_.pclk_i = step_ < 4;
         top_.clk_i = step_ & 1;
         top_.eval();
@@ -149,6 +153,7 @@ private:
 
     Vdsp_sim_top &top_;
     unsigned step_ = 7;
+    unsigned slowSteps_ = 0;
     bool failed_ = false;
     std::deque<std::uint8_t> rx_;
     std::vector<std::uint8_t> tx_;

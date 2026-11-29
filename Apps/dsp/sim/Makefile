@@ -2,7 +2,7 @@
 # ../dsp_tests.hpp on it with the C++ harness in dsp_harness.cpp, after checks of the demo's own UART protocol. It needs Verilator 5, a C++
 # compiler and the repository's Python environment (for the vectors), and no Docker.
 #
-#   make              build the model and run the tests
+#   make              build the model and run the tests, then the same on the model with the streaming FFT (make stream)
 #   make selftest     build three models, each with a deliberate fault, and check that the tests fail on every one
 
 ROOT      := ../../..
@@ -17,12 +17,13 @@ VECTORS   := build/dsp_vectors.bin
 FIR_RTL    ?= $(RTL)/dsp_fir_port.sv
 FFT_RTL    ?= $(RTL)/dsp_fft_port.sv
 SHARED_RTL ?= $(HDL)/PFSOC_DSP_SHARED_TOP.sv
-SOURCES := $(RTL)/sync_fifo.sv $(RTL)/apb_cdc_bridge.sv $(FIR_RTL) $(FFT_RTL) $(RTL)/dsp_access.sv \
+SOURCES := $(RTL)/sync_fifo.sv $(RTL)/dsp_stats.sv $(RTL)/apb_cdc_bridge.sv $(FIR_RTL) $(FFT_RTL) $(RTL)/dsp_sfft_port.sv $(RTL)/dsp_access.sv \
+    $(CORE)/core_fft_stream_twiddle_rom.sv $(CORE)/core_fft_stream.sv $(CORE)/compat/COREFFT_S0.sv \
     $(SHARED_RTL) $(HDL)/UART_IF.sv $(HDL)/UART_BYTE_RECEIVER.sv $(HDL)/UART_BYTE_SENDER.sv $(HDL)/FILTER_CONTROL_FSM.sv \
     $(CORE)/core_ram_sdp.sv $(CORE)/core_fft_twiddle_rom.sv $(CORE)/core_fft.sv $(CORE)/core_fir.sv \
     $(CORE)/compat/COREFIR_PF_C0.sv $(CORE)/compat/COREFFT_C0.sv $(HDL)/clones/PF_BUFFERS.sv dsp_sim_top.sv
 
-.PHONY: all model run selftest clean
+.PHONY: all model run stream selftest clean
 
 all: run
 
@@ -39,6 +40,12 @@ $(VECTORS): ../tools/export_vectors.py $(ROOT)/CoreIP/test/data/corefft_golden.n
 
 run: model $(VECTORS)
 	$(BUILD)/Vdsp_sim_top $(VECTORS)
+	$(MAKE) stream
+
+# The same tests on the design with the streaming FFT, which uses the clone of its core (CoreIP/core_fft_stream.sv).
+stream: $(VECTORS)
+	$(MAKE) BUILD=build/stream VFLAGS=-GStreamFft=1 model
+	build/stream/Vdsp_sim_top $(VECTORS)
 
 # $(call MUTATE,name (no spaces),file,sed expression,text that must be in the changed file,variable that names the file): builds a model with the
 # change, and succeeds only if the tests fail on it.

@@ -53,17 +53,77 @@ Three registers in the top block tell you what the hardware does: `uptime` count
 between the reads, to measure the clock: `dsp_test` does), `fftComputeClocks` gives the clocks the in-place FFT took for its last frame (about
 1117), and `Features` (bit 0) says the streaming FFT is present.
 
+## The DMA window, and the link
+
+The DMA controller can stream samples into the FIR and the streaming FFT, and results out of them, through a window of the design that you add with
+`make ref-build ... DSP=yes DSP_STREAM=yes DSP_DMA=yes` in `../../Board` (`DSP_DMA` adds slave 2 of the FIC0 interconnect, which the board's `Board/Peripherals.md`
+describes). The window is 16 KB at `0x6002_0000`, and `dsp_dma_port.sv` is its AXI4 slave. A write beat queues one sample, and a read beat takes one result, as a write
+to the SAMPLE register and a read of the RESULT register do:
+
+| Window | Address | A write beat queues | A read beat takes |
+|---|---|---|---|
+| FIR | `0x6002_0000` | the low 16 bits as a sample | the oldest result (16 bits, sign-extended) |
+| streaming FFT | `0x6002_1000` | one complex sample (imaginary part in bits 31 to 16) | the oldest bin, in the same form |
+
+- **Use incrementing descriptors and transfers of at most 4 KB.** The window ignores address bits 11 to 0, so a burst that starts at a window's base can increment
+  its address, and an AXI burst never crosses a 4 KB boundary. Start the output transfer after the input transfer has put in a whole buffer plus the filter's 39 samples of latency.
+- **Make each write transfer a multiple of 16 bytes (4 words), and each read transfer an even number of words.** The MSS and the interconnect carry the DMA's 32-bit beats in 64-bit words. A write of any other length
+  ends with a beat that has a byte strobe of 0, which the window in the programmed design answers with SLVERR: the DMA controller then reports a write error (status bit 1), its interrupt stays asserted
+  (the kernel's handler clears only bit 0), and Linux disables the interrupt ("Disabling IRQ #80") until you reboot the board. A read of an odd number of words reads one more word than you asked for, which
+  returns 0 and sets `RESULT_UNDERFLOW` when the FIFO is empty, and takes a result that you wanted when it is not. On the board, 128, 512, 516, 520, 640, 1020 and 1024 words in pass; 254, 510 and 514 fail.
+- **The window never stalls the bus.** A write beat waits only while the 16 beats between the bus clock and the cores' clock are full, which empties at the rate of the cores' clock.
+  A sample that finds the port's FIFO full is dropped, and a read from an empty FIFO returns 0, and each sets the port's flag (`SAMPLE_OVERRUN`, `RESULT_UNDERFLOW`, in its `IRQ_STATUS`).
+  Size each buffer to fit the FIFOs (`dsp::fifoDepth(bus)` words: the FIR takes samples only while its result FIFO has room for the results on their way).
+- **A burst that the window cannot do gets an error response.** An address outside the two windows gets DECERR. A burst that is not 32 bits wide, a WRAP burst, and a beat with a byte strobe other than
+  `0xF` get SLVERR, and the beat is dropped. `dsp::dmaPortError(bus)` is set when a port flagged an access from the window.
+- **`/dev/uioN` for the CPU.** `make load-window` loads `dsp_window.dtso`, which gives the processor the same view of the window as the DMA controller has. `dsp_test --window /dev/uioN`
+  runs the window's tests through it. Load it only on a design that has the window: an address that nothing answers stalls the processor.
+
+The link feeds the FIR's results straight into the streaming FFT's sample FIFO, with a zero imaginary part: `dsp::setLink(bus, true)`. The FIR then takes samples only while that FIFO has room, so no
+sample is lost whatever the FFT's pace. Write no samples to the streaming FFT while the link is on, and expect the FFT's first frame after 256 results (the FIR's 39 samples of latency come first).
+A change of owner turns the link off.
+
+The window and the link are checked in simulation: `make -C sim/dma_port` runs the bridge alone, and `make -C sim/dma_link` runs it in the design with the FIR clone and a streaming FFT core that records its samples
+(the window against the registers, the link, the FIR held back by a full FFT FIFO, and bus accesses that meet window accesses in the same clock). On the board, `dma_stream_test` runs the whole chain with the DMA controller: 1024 samples from DDR into the FIR window (about 150 microseconds), 986 results back out (about 90 microseconds, all equal to the
+registers' results), and, with the link on, the FIR's results into the real streaming FFT, whose three frames of bins differ from the transform by at most 1.0 counts.
+
+## Counting overflow and clipping
+
+A radio wants to know how often its input is driven too hard, so that it can tell the analogue front end to turn the gain down: a few clipped samples are normal, and many are not.
+The FIR and the streaming FFT each have counters for that, in words 12 to 14 of their blocks (`Lib/rtl/dsp_stats.sv`, `dsp::stats` in `dsp.hpp`; `dsp::hasStats(bus)` says whether the design has them). The
+in-place FFT has none: it scales instead of overflowing, and the core does not report how much.
+
+| | FIR (`reg::fir::Base`) | Streaming FFT (`reg::sfft::Base`) |
+|---|---|---|
+| `samples` | samples that the core took | samples that the port gave the core |
+| `clipped` | samples with an amplitude of `THRESHOLD` or more (default 29491, 90% of full scale) | the same, for the larger of the real and imaginary parts |
+| `outputs` | results | frames of bins put out |
+| `faults` | results that **wrap**: the filter's sum does not fit the 16 bits that the core outputs (the core wraps and does not flag it; the port sees the whole 48-bit sum) | frames in which the core held its `OVFLOW_FLAG` (see below) |
+| `peak` | the largest amplitude (0 to 32768) | the same |
+
+`stats::take(bus, base)` takes a snapshot, which copies the counts and clears them in one clock of the cores, and reads it, so that the counts belong together. A count stops at 0xFFFF_FFFF
+and does not wrap (`stats::saturated`). Divide `clipped` by `samples` and `faults` by `outputs` for the ratios that matter. In a FIR followed by the streaming FFT through the link, the FIR's `faults` is the
+place to look: a wrapped result goes into the FFT as it is. The streaming FFT's own flag is no help for gain control: its scaling is fixed at 1/512 (3, 2, 2 and 2 bits in four stages),
+and no input of 16 bits can overflow it (the largest value before any stage's cut is 41% below the limit, forward and inverse), so its `faults` stays 0; the core holds the flag for a whole frame, so
+the port counts the frames in which it is set. The streaming FFT pays for that with resolution, which `clipped` and `peak` tell you about.
+
+`stats::configure(bus, base, threshold, windowLog2, clipLimit, faultLimit)` lets the port judge by itself: at the end of each window of 2**windowLog2 samples it takes a snapshot, and sets a flag in `IRQ_STATUS`
+if the window had more than `clipLimit` clipped samples (`irq::InputClipping` for the FIR, `irq::SfftInputClipping` for the streaming FFT) or more than `faultLimit` faults (`irq::ResultWrap`, `irq::SfftOverflowHigh`).
+Enable the flag in `IRQ_ENABLE` to raise the interrupt: that is the signal to reduce the gain. While windows are on, read the snapshot with `stats::readSnapshot`, which reads again if a window ended
+during the read. The simulation `make -C sim/stats` checks all of this, and `dsp_test` runs the same counters' tests on a design that has them. The design that is programmed on the board now does not have them yet.
+
 ## Run the tests in simulation
 
 You need Verilator 5, a C++ compiler and the repository's Python environment (`make venv` in the top folder).
 
 ```
-make sim             # builds the model, checks the demo's UART protocol, runs the tests of dsp_tests.hpp, and checks the demo again
+make sim             # builds the model, checks the demo's UART protocol, runs the tests of dsp_tests.hpp, and checks the demo again; then the same tests on a model with the streaming FFT
 make sim-selftest    # the tests must fail on three models with a deliberate fault (a damaged FIR result, no FFT guard, a missing multiplexer)
 python ../../Lib/test/run_lib_tests.py cdc    # the FIFO and the bus bridge, on unrelated clocks
 ```
 
-`make sim` uses the clone cores. The cores that the board has are in Libero's ModelSim, in `vendor_sim/` (it needs Libero 2026.1, its
+`make sim` uses the clone cores, and its second model has the streaming FFT, with the clone of that core (`../../CoreIP/core_fft_stream.sv`, which `../../CoreIP/README.md` describes and which
+replays the captures of Microchip's core clock by clock). The cores that the board has are in Libero's ModelSim, in `vendor_sim/` (it needs Libero 2026.1, its
 licences and `make fetch-microchip` in `../../AN5165.hdl`):
 
 ```
@@ -75,6 +135,10 @@ make -C vendor_sim run-both     # both FFT cores in one project, the demo's UART
 They write the script of bus accesses with `vendor_sim.py commands`, play it in `vendor_sim_tb.sv`, and check the log with `vendor_sim.py
 compare`, which searches for the FIR's delay and the FFT's rotation instead of assuming them, so a core that differs shows what it does.
 The runs confirm what `dsp.hpp` says: FIR result j is the filter's output j, whether the samples arrive on every clock or with gaps between them, and bin 0 comes first.
+
+`make -C sim/dma_link` runs the DMA window and the link against the streaming FFT's clone as well as against a core that records its samples. On the board, `stream_frames` pushes frames of
+the capture's corpus through the streaming FFT and compares the bins bit for bit (`python tools/export_stream_frames.py build/dsp_stream_frames.bin`, copy the file to `/tmp` on the board,
+then `make run APP=stream_frames ARGS="/tmp/dsp_stream_frames.bin /dev/uioN"`); it passes on all 171 frames.
 
 ## Load the overlay, and switch between the demo and your program
 

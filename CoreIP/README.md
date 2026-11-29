@@ -15,13 +15,17 @@ board, as that document describes.
 |---|---|
 | `core_fft.sv` | 256-point [FFT](../Acronyms.md#fft), 16-bit, conditional block scaling, one butterfly per clock |
 | `core_fft_twiddle_rom.sv` | The 128-entry twiddle table (generated, do not edit) |
+| `core_fft_stream.sv` | 256-point streaming [FFT](../Acronyms.md#fft) of the DSP port's second FFT: 16-bit data, 18-bit twiddles, scale 1/512, a frame every 256 clocks |
+| `core_fft_stream_twiddle_rom.sv` | Its twiddle tables (generated, do not edit) |
 | `core_fir.sv` | 127-tap symmetric [FIR](../Acronyms.md#fir), 16-bit data and coefficients, 48-bit output |
 | `core_uart.sv` | [UART](../Acronyms.md#uart) with COREUART's parallel interface |
 | `core_ram_sdp.sv` | Simple dual-port [RAM](../Acronyms.md#ram) that infers block RAM |
-| `compat/COREUART_C0.sv`, `COREFIR_PF_C0.sv`, `COREFFT_C0.sv` | Wrappers with [Libero](../Acronyms.md#libero)'s module and port names |
+| `compat/COREUART_C0.sv`, `COREFIR_PF_C0.sv`, `COREFFT_C0.sv`, `COREFFT_S0.sv` | Wrappers with [Libero](../Acronyms.md#libero)'s module and port names |
 | `model/` | Bit-exact Python model of the FFT (`corefft.py`) and behavioural SystemVerilog models of the three cores, with Libero's names |
-| `tools/generate_twiddle_rom.py` | Regenerates the twiddle [ROM](../Acronyms.md#rom) from `model/corefft.py` |
-| `test/` | Testbenches, the test vectors captured from the board (`test/data/`) and the driver `run_core_tests.py` |
+| `model/corefft_stream.py` | Bit-exact Python model of the streaming FFT |
+| `tools/generate_twiddle_rom.py`, `tools/generate_stream_twiddle_rom.py` | Regenerate the twiddle [ROM](../Acronyms.md#rom)s from the models |
+| `stream_capture/` | The ModelSim testbench and the corpus of frames that capture Microchip's streaming core pin by pin, and `analyze.py`, which compares a capture with the model |
+| `test/` | Testbenches, the test vectors captured from the board and the captures of the streaming core (`test/data/`) and the driver `run_core_tests.py` |
 
 The `compat/` wrappers let `../AN5165.hdl/PFSOC_DSP_FLOW_TOP.sv` use these cores unchanged, in place
 of the behavioural models in `model/`. The RAM buffers of the demo and its whole-design top
@@ -45,6 +49,31 @@ any component of the input of that stage leaves the two's-complement range
 sequencer starts waiting for output 641 clocks after the last input of the FFT, because it first
 streams the other 640 FIR output words (`../AN5165.hdl/FILTER_CONTROL_FSM.sv`). The output must
 therefore start no sooner than that, and the test checks it.
+
+### `core_fft_stream`
+
+The DSP port's second FFT (`COREFFT_S0`, CoreFFT 8.1.100 with a scale schedule of 171) takes a frame of 256 complex samples one a clock and puts out the bins in natural order, and the next frame
+can follow at once. The clone matches its outputs and its handshake pins clock for clock, and `model/corefft_stream.py` describes its arithmetic: four radix-2^2 sections, each
+with two butterflies, a rotation by -j, and a multiplication by 18-bit twiddles, then a cut of each result to 16 bits by the section's scale (3, 2, 2, 2 bits: the bins are the transform divided by 512).
+
+| Port | What it does |
+|---|---|
+| `start_i`, `inverse_i` | Start a frame when `ready_for_frame_o` is high. The core takes `inverse_i` at the start, and the 256 samples in the next 256 clocks. |
+| `sample_re_i`, `sample_im_i` | Take the samples, one a clock. |
+| `output_ready_o`, `bin_valid_o`, `bin_re_o`, `bin_im_o` | Put out the bins: `output_ready_o` is high for one clock 548 clocks after the start, and the next 256 clocks have `bin_valid_o` high, with bin 0 first. |
+| `ready_for_frame_o` | Falls one clock after a start and rises 255 clocks after it; a start counts from 256 clocks after the last. After a reset it stays low while the twiddle tables load, about 2,760 clocks that follow the phase of the 25 MHz clock. |
+| `overflow_o` | The core's overflow flag for the frame that is leaving. It never rises for 16-bit inputs (see below). |
+| `clk_en_i`, `reset_i`, `slow_clk_i`, `rst_ni` | The core's CLKEN, RST (it ends every frame and raises `ready_for_frame_o` at once), SLOWCLK (the twiddle tables load at its rate) and NGRST. |
+
+The scale schedule leaves room for every input: the largest value that a section's cut sees, for any inputs in [-32768, 32767], is 185,361 against the 262,144 that it can keep, so a frame never overflows and the flag never
+rises. The clone computes the flag as the core does (a significant bit dropped by a cut), but it cannot rise.
+
+The clone does its work in a different way from the core: the core is a pipeline of delay lines, and the clone stores each frame, runs four passes of 64 clocks over it, and holds the results in a buffer until the
+core would put them out. It does not copy the following:
+
+- **CLKEN low inside a frame.** The real core's bins are wrong after that, until the next reset (and it keeps moving its output pipeline for three clocks of a stall); the clone just stops. The DSP port holds CLKEN high.
+- **REFRESH.** It loads the twiddle tables again, with no visible effect; the clone ignores it.
+- **The bins between frames.** `bin_re_o` and `bin_im_o` hold whatever they held when `bin_valid_o` is low.
 
 ### `core_fir`
 
@@ -105,6 +134,7 @@ tests run as follows (`make` lists the targets, shown in brackets):
 python test/run_core_tests.py fft      # [make fft]
 python test/run_core_tests.py fir      # [make fir]
 python test/run_core_tests.py uart     # [make uart]
+python test/run_core_tests.py stream   # [make stream]
 python test/run_core_tests.py lint     # [make lint]
 pytest test                            # [make test-all]
 ```
@@ -123,6 +153,9 @@ Each test shows the following:
 - The `uart` test compares the core with the behavioural model, output by output on every clock, with
   random frames, glitches, bad stop bits and strobes, for four combinations of holding register and
   response time.
+- The `stream` test replays the captures of Microchip's streaming core (`test/data/stream_capture_*.txt.gz`: every pin at every clock while frames of every kind went through it, with resets,
+  back-to-back frames, early starts and stalls) on the clone, and compares the handshake pins at every clock and the bins in every clock where the core had `DATAO_VALID` high.
+  `stream_capture/Makefile` makes a new capture with Libero's ModelSim (about 15 minutes), and `test/test_corefft_stream.py` checks the model against the same captures frame by frame.
 - The `lint` test runs Verilator `-Wall` on the cores and the wrappers.
 - The pytest file also applies a deliberate fault to each core, to check that its test fails.
 
@@ -133,5 +166,6 @@ Each test shows the following:
   output. It does not model the CoreFFT features that the design does not use (`READ_OUTP` gating,
   back-to-back frames, other sizes). Complex input is checked only against the Python model, not
   against hardware, because the design ties the imaginary input to zero.
+- The streaming FFT's clone does not copy the core's behaviour after a CLKEN stall inside a frame (see above).
 - The UART has one stop bit, no parity and no FIFO.
 - Reset is asynchronous and active low for every core.

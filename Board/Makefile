@@ -33,6 +33,7 @@ HUB        ?=
 DSP        ?=
 DSP_MUX    ?= yes
 DSP_STREAM ?=
+DSP_DMA    ?=
 SPACE      := $(subst ,, )
 REF_ARGS    = $(subst $(SPACE),+,$(strip $(REF_DEMO) $(if $(REF_HSS),HSS_UPDATE) VERIFY_TIMING EXPORT_FPE:$(abspath $(REF_BUILD))/job))
 REF_BUILD  ?= build/ref
@@ -65,6 +66,7 @@ local-help:
 	@echo "  make ref-build         build $(REF_DEMO) with Libero in $(REF_BUILD) and export its programming job (REF_HSS=yes adds the HSS)"
 	@echo "                         HUB=yes (with REF_DEMO= and REF_HSS=yes) adds the hub of ../Lib/rtl/hub_block.sv at 0x4000_0500"
 	@echo "                         DSP=yes (likewise) adds the DSP port at 0x4000_0600: the FIR and FFT cores, which software or the AN5165 logic owns"
+	@echo "                         (DSP_DMA=yes adds the AXI4 window for the DMA controller at 0x6002_0000, see ../Apps/dsp/README.md)"
 	@echo "                         (DSP_MUX=no leaves the FTDI channel D pins on MMUART_0 and the demo's UART unconnected; DSP_STREAM=yes adds the streaming FFT)"
 	@echo "  make ref-check-build   check the last build's log: flow finished, timing met, job exported"
 	@echo "  make ref-job           show the exported job's size and checksum"
@@ -156,7 +158,7 @@ ref-hub-patch:
 	    && grep -q 'HUB_IRQ' $(HUB_COMP)/MPFS_DISCOVERY_KIT.tcl && ! grep -q '__HUB_INSERT__' $(HUB_COMP)/*.tcl \
 	    || { echo "Microchip's scripts no longer look as ref-hub-patch expects: update the rule and the snippets in hub/"; exit 1; }
 
-DSP_LIB_RTL    := apb_cdc_bridge.sv sync_fifo.sv dsp_fir_port.sv dsp_fft_port.sv dsp_sfft_port.sv dsp_access.sv
+DSP_LIB_RTL    := apb_cdc_bridge.sv sync_fifo.sv async_fifo.sv dsp_stats.sv dsp_fir_port.sv dsp_fft_port.sv dsp_sfft_port.sv dsp_dma_port.sv dsp_access.sv
 DSP_HDL        := UART_BYTE_RECEIVER.sv UART_BYTE_SENDER.sv UART_IF.sv FILTER_CONTROL_FSM.sv PFSOC_DSP_SHARED_TOP.sv dsp_block.sv
 DSP_CORES      := PF_CCC_C0 COREFFT_C0 COREFIR_PF_C0 COREUART_C0 PF_COEF_BUF PF_FFT_IM_BUF PF_FFT_RE_BUF PF_FIR_IN_BUF PF_FIR_OUT_BUF
 AN5165_CORES   := ../AN5165.hdl/microchip/mpfs_an5165_v2024p1_df/TCL_Scripts/src/src_components
@@ -176,6 +178,7 @@ ref-dsp-patch:
 	$(if $(filter no,$(DSP_MUX)),sed -i "s/parameter bit UartMux = 1'b1/parameter bit UartMux = 1'b0/" $(REF_BUILD)/src/script_support/hdl/dsp_block.sv)
 	$(if $(DSP_STREAM),cp ../AN5165.hdl/libero/COREFFT_S0.tcl $(DSP_COMP)/)
 	$(if $(DSP_STREAM),sed -i "s/parameter bit StreamFft = 1'b0/parameter bit StreamFft = 1'b1/" $(REF_BUILD)/src/script_support/hdl/dsp_block.sv)
+	$(if $(DSP_DMA),sed -i "s/parameter bit DmaPort   = 1'b0/parameter bit DmaPort   = 1'b1/" $(REF_BUILD)/src/script_support/hdl/dsp_block.sv)
 	cat dsp/hdl.tcl >>$(REF_BUILD)/src/script_support/hdl_source.tcl
 	$(if $(DSP_STREAM),sed -i 's/{DSP_CCC COREFFT_C0 /{DSP_CCC COREFFT_C0 COREFFT_S0 /' $(REF_BUILD)/src/script_support/hdl_source.tcl)
 	sed -i 's/"APBSLOT6ENABLE:false"/"APBSLOT6ENABLE:true"/' $(HUB_COMP)/FIC_3_0x4000_0xxx.tcl
@@ -185,6 +188,14 @@ ref-dsp-patch:
 	for p in FIC_3_ADDRESS_GENERATION:addrgen FIC_3_PERIPHERALS:peripherals MPFS_DISCOVERY_KIT:top; do \
 	    sed -i "/^# Re-enable auto promotion of pins of type .pad.$$/i __DSP_INSERT__" $(HUB_COMP)/$${p%%:*}.tcl; \
 	    sed -i -e "/^__DSP_INSERT__$$/{r dsp/$${p##*:}.tcl" -e 'd}' $(HUB_COMP)/$${p%%:*}.tcl; done
+	@# The DMA window: slave 2 of the FIC0 interconnect (an unused placeholder, AXI4-Lite and 0x470 bytes) becomes an AXI4 slave of 16 KB at 0x6002_0000,
+	@# carried to the DSP port. Without DSP_DMA the DSP port's AXI4 pins are tied off.
+	$(if $(DSP_DMA),sed -i -e 's/"NUM_SLAVES:2"/"NUM_SLAVES:3"/' -e 's/"SLAVE2_END_ADDR:0x60020470"/"SLAVE2_END_ADDR:0x60023fff"/' -e 's/"SLAVE2_TYPE:1"/"SLAVE2_TYPE:0"/' $(HUB_COMP)/FIC0_INITIATOR.tcl)
+	$(if $(DSP_DMA),for p in FIC_0_PERIPHERALS:dma_fic0 MPFS_DISCOVERY_KIT:dma_top; do \
+	    sed -i "/^# Re-enable auto promotion of pins of type .pad.$$/i __DSP_INSERT__" $(HUB_COMP)/$${p%%:*}.tcl; \
+	    sed -i -e "/^__DSP_INSERT__$$/{r dsp/$${p##*:}.tcl" -e 'd}' $(HUB_COMP)/$${p%%:*}.tcl; done)
+	$(if $(DSP_DMA),sed -i -e '/^__DSP_DMA_BIF__$$/{r dsp/dma_bif.tcl' -e 'd}' -e '/^__DSP_DMA_CONNECT__$$/{r dsp/dma_fic3.tcl' -e 'd}' $(HUB_COMP)/FIC_3_PERIPHERALS.tcl,\
+	    sed -i -e '/^__DSP_DMA_BIF__$$/d' -e '/^__DSP_DMA_CONNECT__$$/{r dsp/dma_off.tcl' -e 'd}' $(HUB_COMP)/FIC_3_PERIPHERALS.tcl)
 	sed -i '0,/^configure_tool \\$$/s//__DSP_INSERT__\n&/' $(REF_BUILD)/src/$(REF_SCRIPT)
 	sed -i -e '/^__DSP_INSERT__$$/{r dsp/sdc.tcl' -e 'd}' $(REF_BUILD)/src/$(REF_SCRIPT)
 	@grep -q 'dsp_sdc_file' $(REF_BUILD)/src/$(REF_SCRIPT) && ! grep -q '__DSP_INSERT__' $(REF_BUILD)/src/$(REF_SCRIPT) \
@@ -192,7 +203,8 @@ ref-dsp-patch:
 	    && grep -q 'pin_slices {\[16:16\]}' $(HUB_COMP)/MPFS_DISCOVERY_KIT.tcl \
 	    && ! grep -q '"FTDI_UART_D_RXD" "MSS_WRAPPER_0:MMUART_0_TXD_M2F"' $(HUB_COMP)/MPFS_DISCOVERY_KIT.tcl \
 	    && grep -q 'FIC_3_0x4000_06xx' $(HUB_COMP)/FIC_3_ADDRESS_GENERATION.tcl && grep -q 'DSP_0' $(HUB_COMP)/FIC_3_PERIPHERALS.tcl \
-	    && grep -q 'DSP_IRQ' $(HUB_COMP)/MPFS_DISCOVERY_KIT.tcl && ! grep -q '__DSP_INSERT__' $(HUB_COMP)/*.tcl \
+	    && grep -q 'DSP_IRQ' $(HUB_COMP)/MPFS_DISCOVERY_KIT.tcl && ! grep -q '__DSP_INSERT__' $(HUB_COMP)/*.tcl && ! grep -q '__DSP_DMA_' $(HUB_COMP)/*.tcl \
+	    && $(if $(DSP_DMA),grep -q '"NUM_SLAVES:3"' $(HUB_COMP)/FIC0_INITIATOR.tcl && grep -q 'DSP_AXI4mslave2' $(HUB_COMP)/FIC_0_PERIPHERALS.tcl && grep -q 'DSP_AXI' $(HUB_COMP)/MPFS_DISCOVERY_KIT.tcl,true) \
 	    || { echo "Microchip's scripts no longer look as ref-dsp-patch expects: update the rule and the snippets in dsp/"; exit 1; }
 
 ref-check-build:

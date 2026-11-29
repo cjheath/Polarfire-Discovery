@@ -12,6 +12,6 @@ set COREFFT_STRMver {8.1.100}
 foreach c {DSP_CCC COREFFT_C0 COREFIR_PF_C0 COREUART_C0 PF_COEF_BUF PF_FFT_IM_BUF PF_FFT_RE_BUF PF_FIR_IN_BUF PF_FIR_OUT_BUF} {
     source ./dsp_components/$c.tcl
 }
-foreach f {apb_cdc_bridge sync_fifo dsp_fir_port dsp_fft_port dsp_sfft_port dsp_access UART_BYTE_RECEIVER UART_BYTE_SENDER UART_IF FILTER_CONTROL_FSM PFSOC_DSP_SHARED_TOP dsp_block} {
+foreach f {apb_cdc_bridge sync_fifo async_fifo dsp_stats dsp_fir_port dsp_fft_port dsp_sfft_port dsp_dma_port dsp_access UART_BYTE_RECEIVER UART_BYTE_SENDER UART_IF FILTER_CONTROL_FSM PFSOC_DSP_SHARED_TOP dsp_block} {
     import_files -library work -hdl_source hdl/$f.sv
 }

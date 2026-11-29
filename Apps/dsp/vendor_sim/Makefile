@@ -12,7 +12,7 @@
 include ../../../tools/common.mk
 
 AN5165_DF := ../../../AN5165.hdl/microchip/mpfs_an5165_v2024p1_df
-HDL       := ../../../Lib/rtl/apb_cdc_bridge.sv ../../../Lib/rtl/sync_fifo.sv ../../../Lib/rtl/dsp_fir_port.sv ../../../Lib/rtl/dsp_fft_port.sv ../../../Lib/rtl/dsp_sfft_port.sv \
+HDL       := ../../../Lib/rtl/apb_cdc_bridge.sv ../../../Lib/rtl/sync_fifo.sv ../../../Lib/rtl/dsp_fir_port.sv ../../../Lib/rtl/dsp_fft_port.sv ../../../Lib/rtl/dsp_sfft_port.sv ../../../Lib/rtl/dsp_stats.sv \
              ../../../Lib/rtl/dsp_access.sv ../../../AN5165.hdl/UART_BYTE_RECEIVER.sv ../../../AN5165.hdl/UART_BYTE_SENDER.sv ../../../AN5165.hdl/UART_IF.sv ../../../AN5165.hdl/FILTER_CONTROL_FSM.sv \
              ../../../AN5165.hdl/PFSOC_DSP_SHARED_TOP.sv vendor_sim_tb.sv stub_COREFFT_C0.sv stub_COREFFT_S0.sv
 DEFAULT_JOB :=

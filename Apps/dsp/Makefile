@@ -18,15 +18,19 @@ include ../apps.mk
 PYTHON ?= ../../.venv/bin/python
 
 .DEFAULT_GOAL := all
-.PHONY: all vectors load unload owner run-test sim sim-selftest clean
-all: dsp_test dsp_owner dsp.dtbo
+.PHONY: all vectors load load-window unload unload-window owner run-test sim sim-selftest clean
+all: dsp_test dsp_owner dma_stream_test dsp.dtbo dsp_window.dtbo
 
 dsp_test: dsp_test.cpp dsp.hpp dsp_tests.hpp ../common/uio_bus.hpp
 dsp_owner: dsp_owner.cpp dsp.hpp ../common/uio_bus.hpp
+dma_stream_test: dma_stream_test.cpp dsp.hpp ../common/uio_bus.hpp
 
 # The two -W options: dtc cannot see the parent's address cells in an overlay, so it warns about a register layout that is right.
 dsp.dtbo: dsp.dtso
 	$(IN_CONTAINER) dtc -@ -I dts -O dtb -Wno-reg_format -Wno-avoid_default_addr_size -o dsp.dtbo dsp.dtso
+
+dsp_window.dtbo: dsp_window.dtso
+	$(IN_CONTAINER) dtc -@ -I dts -O dtb -Wno-reg_format -Wno-avoid_default_addr_size -o dsp_window.dtbo dsp_window.dtso
 
 vectors: build/dsp_vectors.bin
 
@@ -39,8 +43,16 @@ load: dsp.dtbo ../common/load_overlay.sh
 	ssh $(SSH_OPTS) $(BOARD) 'cat >/tmp/load_overlay.sh' <../common/load_overlay.sh
 	ssh $(SSH_OPTS) $(BOARD) sh /tmp/load_overlay.sh /tmp/dsp.dtbo dsp
 
+load-window: dsp_window.dtbo ../common/load_overlay.sh
+	ssh $(SSH_OPTS) $(BOARD) 'cat >/tmp/dsp_window.dtbo' <dsp_window.dtbo
+	ssh $(SSH_OPTS) $(BOARD) 'cat >/tmp/load_overlay.sh' <../common/load_overlay.sh
+	ssh $(SSH_OPTS) $(BOARD) sh /tmp/load_overlay.sh /tmp/dsp_window.dtbo dsp-window
+
 unload:
 	ssh $(SSH_OPTS) $(BOARD) rmdir /sys/kernel/config/device-tree/overlays/dsp
+
+unload-window:
+	ssh $(SSH_OPTS) $(BOARD) rmdir /sys/kernel/config/device-tree/overlays/dsp-window
 
 STATE ?= status
 

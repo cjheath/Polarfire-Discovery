@@ -48,7 +48,7 @@ source ./src_components/PF_FFT_RE_BUF.tcl
 source ./src_components/PF_FIR_IN_BUF.tcl
 source ./src_components/PF_FIR_OUT_BUF.tcl
 
-foreach f {apb_cdc_bridge sync_fifo dsp_fir_port dsp_fft_port dsp_sfft_port dsp_access UART_BYTE_RECEIVER UART_BYTE_SENDER UART_IF FILTER_CONTROL_FSM PFSOC_DSP_SHARED_TOP} {
+foreach f {apb_cdc_bridge sync_fifo dsp_stats dsp_fir_port dsp_fft_port dsp_sfft_port dsp_access UART_BYTE_RECEIVER UART_BYTE_SENDER UART_IF FILTER_CONTROL_FSM PFSOC_DSP_SHARED_TOP} {
     import_files -hdl_source ./hdl/$f.sv
 }
 build_design_hierarchy

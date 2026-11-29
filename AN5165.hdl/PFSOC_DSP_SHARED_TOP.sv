@@ -7,11 +7,15 @@
 //
 // The FFT's input follows the FIR's output while the demo owns the cores, and takes software's samples while software does.
 // APB side: a 256-byte window, on pclk_i, which can be unrelated to clk_i. Reset pclk_i's side and clk_i's side together.
+// AXI4 side, when DmaPort is 1: a 16 KB slave window on aclk_i (dsp_dma_port, ../Lib/rtl/dsp_dma_port.sv) through which the DMA controller streams samples into the FIR and
+// the streaming FFT and takes their results. Reset aclk_i's side with the others. When DmaPort is 0 the AXI ports do nothing and their outputs are 0.
 
 module PFSOC_DSP_SHARED_TOP #(
   parameter int unsigned ClockHz       = 200_000_000,
   parameter int unsigned FifoDepthLog2 = 10,
-  parameter bit          StreamFft     = 1'b0   // 1 adds the streaming FFT core (COREFFT_S0) at block 3 of the window
+  parameter bit          StreamFft     = 1'b0,  // 1 adds the streaming FFT core (COREFFT_S0) at block 3 of the window
+  parameter bit          DmaPort       = 1'b0,  // 1 adds the AXI4 window for the DMA controller
+  parameter int unsigned IdBits        = 4      // width of the window's AXI identifiers
 ) (
   input  logic       clk_i,
   input  logic       slow_clk_i,          // 25 MHz clock, FFT core only
@@ -37,6 +41,38 @@ module PFSOC_DSP_SHARED_TOP #(
   output logic        pready_o,
   output logic        pslverr_o,
   output logic        irq_o,              // on pclk_i
+
+  input  logic        aclk_i,
+  input  logic        aresetn_i,
+  input  logic [IdBits-1:0] awid_i,
+  input  logic [13:0] awaddr_i,
+  input  logic [7:0]  awlen_i,
+  input  logic [2:0]  awsize_i,
+  input  logic [1:0]  awburst_i,
+  input  logic        awvalid_i,
+  output logic        awready_o,
+  input  logic [31:0] wdata_i,
+  input  logic [3:0]  wstrb_i,
+  input  logic        wlast_i,
+  input  logic        wvalid_i,
+  output logic        wready_o,
+  output logic [IdBits-1:0] bid_o,
+  output logic [1:0]  bresp_o,
+  output logic        bvalid_o,
+  input  logic        bready_i,
+  input  logic [IdBits-1:0] arid_i,
+  input  logic [13:0] araddr_i,
+  input  logic [7:0]  arlen_i,
+  input  logic [2:0]  arsize_i,
+  input  logic [1:0]  arburst_i,
+  input  logic        arvalid_i,
+  output logic        arready_o,
+  output logic [IdBits-1:0] rid_o,
+  output logic [31:0] rdata_o,
+  output logic [1:0]  rresp_o,
+  output logic        rlast_o,
+  output logic        rvalid_o,
+  input  logic        rready_i,
 
   output logic        linux_owns_o        // 1 while software owns the cores (for the UART's pin multiplexer)
 );
@@ -71,12 +107,16 @@ module PFSOC_DSP_SHARED_TOP #(
   logic        sfft_start, sfft_inverse, sfft_core_ready, sfft_out_ready, sfft_out_valid, sfft_overflow;
   logic [15:0] sfft_sample_re, sfft_sample_im, sfft_bin_re, sfft_bin_im;
 
-  dsp_access #(.ClockHz(ClockHz), .FifoDepthLog2(FifoDepthLog2), .StreamFft(StreamFft)) u_access (
+  logic        st_sel, st_target, st_write, st_pause, st_err, st_error, st_error_clear;
+  logic [3:0]  st_word;
+  logic [31:0] st_wdata, st_rdata;
+
+  dsp_access #(.ClockHz(ClockHz), .FifoDepthLog2(FifoDepthLog2), .StreamFft(StreamFft), .DmaPort(DmaPort)) u_access (
     .clk_i, .rst_ni,
     .access_i(access), .write_i(write), .addr_i(addr), .wdata_i(wdata), .done_o(done), .rdata_o(rdata), .err_o(err),
     .linux_owns_o, .restart_o(restart),
     .fir_coef_valid_o(sw_coef_valid), .fir_coef_o(sw_coef), .fir_coef_on_o(sw_coef_on),
-    .fir_sample_valid_o(sw_sample_valid), .fir_sample_o(sw_sample), .fir_result_i(fir_output_word), .fir_result_valid_i(fir_output_valid),
+    .fir_sample_valid_o(sw_sample_valid), .fir_sample_o(sw_sample), .fir_result_i(fir_output_word), .fir_result_valid_i(fir_output_valid), .fir_result_high_i(fir_sum[47:29]),
     .fft_sample_valid_o(sw_fft_valid), .fft_sample_re_o(sw_fft_re), .fft_sample_im_o(sw_fft_im),
     .fft_accepting_i(fft_buffer_ready), .fft_read_outp_o(sw_read_outp),
     .fft_out_valid_i(fft_output_valid), .fft_out_ready_i(fft_output_ready),
@@ -84,7 +124,42 @@ module PFSOC_DSP_SHARED_TOP #(
     .sfft_start_o(sfft_start), .sfft_inverse_o(sfft_inverse), .sfft_sample_re_o(sfft_sample_re), .sfft_sample_im_o(sfft_sample_im),
     .sfft_core_ready_i(sfft_core_ready), .sfft_out_ready_i(sfft_out_ready), .sfft_out_valid_i(sfft_out_valid),
     .sfft_bin_re_i(sfft_bin_re), .sfft_bin_im_i(sfft_bin_im), .sfft_overflow_i(sfft_overflow),
+    .stream_sel_i(st_sel), .stream_target_i(st_target), .stream_write_i(st_write), .stream_word_i(st_word), .stream_wdata_i(st_wdata),
+    .stream_rdata_o(st_rdata), .stream_err_o(st_err), .stream_pause_o(st_pause), .stream_error_i(st_error), .stream_error_clear_o(st_error_clear),
     .irq_o(dsp_irq));
+
+  if (DmaPort) begin : g_dma_port
+    dsp_dma_port #(.IdBits(IdBits), .FifoDepthLog2(4)) u_dma_port (
+      .aclk_i, .aresetn_i,
+      .awid_i, .awaddr_i, .awlen_i, .awsize_i, .awburst_i, .awvalid_i, .awready_o,
+      .wdata_i, .wstrb_i, .wlast_i, .wvalid_i, .wready_o,
+      .bid_o, .bresp_o, .bvalid_o, .bready_i,
+      .arid_i, .araddr_i, .arlen_i, .arsize_i, .arburst_i, .arvalid_i, .arready_o,
+      .rid_o, .rdata_o, .rresp_o, .rlast_o, .rvalid_o, .rready_i,
+      .clk_i, .rst_ni, .sel_o(st_sel), .target_o(st_target), .write_o(st_write), .word_o(st_word), .wdata_o(st_wdata),
+      .rdata_i(st_rdata), .err_i(st_err), .pause_i(st_pause), .error_o(st_error), .clear_error_i(st_error_clear));
+  end else begin : g_no_dma_port
+    assign st_sel = 1'b0;
+    assign st_target = 1'b0;
+    assign st_write = 1'b0;
+    assign st_word = '0;
+    assign st_wdata = '0;
+    assign st_error = 1'b0;
+    assign awready_o = 1'b0;
+    assign wready_o = 1'b0;
+    assign bid_o = '0;
+    assign bresp_o = '0;
+    assign bvalid_o = 1'b0;
+    assign arready_o = 1'b0;
+    assign rid_o = '0;
+    assign rdata_o = '0;
+    assign rresp_o = '0;
+    assign rlast_o = 1'b0;
+    assign rvalid_o = 1'b0;
+    logic unused_dma_inputs;
+    assign unused_dma_inputs = &{1'b0, aclk_i, aresetn_i, awid_i, awaddr_i, awlen_i, awsize_i, awburst_i, awvalid_i, wdata_i, wstrb_i, wlast_i, wvalid_i, bready_i,
+                                 arid_i, araddr_i, arlen_i, arsize_i, arburst_i, arvalid_i, rready_i, st_rdata, st_err, st_pause, st_error_clear};
+  end
 
   // The interrupt is a level: a flip-flop on the cores' clock, then two on the bus clock.
   logic irq_core_q, irq_meta_q, irq_sync_q;

@@ -1,0 +1,19 @@
+// dsp_window.dtso: the device tree overlay of the DSP port's DMA window, the AXI4 slave at 0x6002_0000 (16 KB: the FIR at +0, the streaming FFT at +0x1000). It adds a UIO
+// device with no interrupt, which gives the CPU the same view of the window that the DMA controller has. Load it only on a design that has the window (make ref-build
+// DSP=yes DSP_DMA=yes in ../../Board): an access to an address that no block answers stalls the processor. Load it with ../common/load_overlay.sh, and /dev/uioN appears.
+
+/dts-v1/;
+/plugin/;
+
+/ {
+	fragment@0 {
+		target-path = "/fabric-bus@40000000";
+		__overlay__ {
+			uio@60020000 {
+				compatible = "generic-uio";
+				linux,uio-name = "dsp-window";
+				reg = <0x0 0x60020000 0x0 0x4000>;
+			};
+		};
+	};
+};

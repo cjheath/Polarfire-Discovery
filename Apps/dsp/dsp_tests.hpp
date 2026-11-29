@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -359,6 +360,169 @@ template <class Bus> int runTests(Bus& bus, const TestOptions& options)
     check(owner(bus) == Owner::An5165, "the cores go back to the demo's logic");
 
     std::printf("%d checks, %d failed\n", checks, failures);
+    return failures;
+}
+
+// The counters' tests, for a design that has them (hasStats): the FIR's counts of samples, clipped samples, results and wraps against what the test knows, the peak, the snapshot, a window that sets
+// its flag, and the defaults that a change of owner puts back. The test skips on a design without counters.
+template <class Bus> int runStatsTests(Bus& bus)
+{
+    int failures = 0;
+    int checks = 0;
+    auto check = [&](bool condition, const char *what) {
+        ++checks;
+        if (!condition) {
+            ++failures;
+            std::printf("FAIL  %s\n", what);
+        } else {
+            std::printf("ok    %s\n", what);
+        }
+    };
+    if (!hasStats(bus)) {
+        std::printf("skip  the design has no counters\n");
+        return 0;
+    }
+    constexpr std::uint32_t base = reg::fir::Base;
+    auto amplitude = [](std::int16_t v) { return static_cast<unsigned>(v < 0 ? -static_cast<int>(v) : static_cast<int>(v)); };
+    std::int16_t coefficients[NumCoefficients] = {};
+    coefficients[63] = 16384;                      // a centre tap of 1.0: no result wraps
+    auto freshFilter = [&]() {
+        setOwner(bus, Owner::An5165);
+        setOwner(bus, Owner::Linux);
+        return fir::loadCoefficients(bus, coefficients);
+    };
+    auto samples = [](unsigned n, std::uint32_t seed) {
+        std::vector<std::int16_t> v(n);
+        std::uint32_t x = seed;
+        for (auto &s : v) {
+            x = x * 1664525u + 1013904223u;
+            s = static_cast<std::int16_t>(static_cast<int>((x >> 16) % 8001) - 4000);
+        }
+        return v;
+    };
+
+    check(freshFilter(), "the filter loads a centre tap of 1.0");
+    auto x = samples(200, 11);
+    x[10] = 30000;
+    x[20] = -32768;
+    x[30] = 29490;       // below the default threshold of 29491
+    x[40] = -29491;      // at it
+    unsigned clipped = 0, peak = 0;
+    for (auto v : x) {
+        clipped += amplitude(v) >= 29491;
+        peak = std::max(peak, amplitude(v));
+    }
+    std::vector<std::int16_t> results(200 - fir::Latency);
+    check(fir::process(bus, x.data(), results.data(), 200), "200 samples give 161 results");
+    auto s = stats::take(bus, base);
+    check(s.samples == 200, "COUNT0 counts the 200 samples");
+    check(s.clipped == clipped && clipped == 3, "COUNT1 counts the three samples of amplitude 29491 or more");
+    check(s.outputs == 200 - fir::Latency, "COUNT2 counts the 161 results");
+    check(s.faults == 0, "COUNT3 counts no wrapped result for a gain of 1.0");
+    check(s.peak == peak && peak == 32768, "PEAK is 32768");
+    check(stats::take(bus, base).samples == 0, "a snapshot clears the counts");
+
+    // A window of 64 samples, at most 4 clipped.
+    stats::configure(bus, base, 29491, 6, 4, 0xFFFFFFFFu);
+    fir::clearIrqStatus(bus, irq::InputClipping);
+    auto a = samples(64, 12);
+    for (unsigned i = 0; i < 5; ++i) a[i * 9] = 31000;
+    fir::pushSamples(bus, a.data(), a.size());
+    for (unsigned spin = 0; spin < 100000 && (fir::irqStatus(bus) & irq::InputClipping) == 0; ++spin) {}
+    check((fir::irqStatus(bus) & irq::InputClipping) != 0, "a window of 64 samples with 5 clipped (the limit is 4) sets INPUT_CLIPPING");
+    fir::clearIrqStatus(bus, irq::InputClipping);
+    auto b = samples(64, 13);
+    for (unsigned i = 0; i < 4; ++i) b[i * 9] = -31000;
+    fir::pushSamples(bus, b.data(), b.size());
+    for (unsigned spin = 0; spin < 100000 && fir::inLevel(bus) != 0; ++spin) {}
+    for (int i = 0; i < 2000; ++i) (void)fir::status(bus);
+    check((fir::irqStatus(bus) & irq::InputClipping) == 0, "a window with 4 clipped does not");
+    fir::run(bus, false);
+    fir::flush(bus);
+
+    setOwner(bus, Owner::An5165);
+    setOwner(bus, Owner::Linux);
+    check(stats::read(bus, base, stats::Threshold) == 29491 && stats::read(bus, base, stats::WindowLog2) == 0 && stats::read(bus, base, stats::Sequence) == 0,
+          "a change of owner puts the defaults back");
+    setOwner(bus, Owner::An5165);
+    std::printf("%d counter checks, %d failed\n", checks, failures);
+    return failures;
+}
+
+// The DMA window's tests, for a design that has it (hasDmaPort), run by the CPU through the window's address range instead of the DMA controller. A window is any type
+// with std::uint32_t read(std::uint32_t offset) and void write(std::uint32_t offset, std::uint32_t value), where the offset counts bytes from the
+// window's base (the FIR at 0, the streaming FFT at 0x1000). The same samples must give the same results through the window and through the registers, the FIR's
+// results must reach the streaming FFT's sample FIFO while the link is on, and the window must raise no error flag.
+constexpr std::uint32_t FirWindowOffset  = 0x0000;
+constexpr std::uint32_t SfftWindowOffset = 0x1000;
+
+template <class Bus, class Window> int runWindowTests(Bus& bus, Window& window)
+{
+    int failures = 0;
+    int checks = 0;
+    auto check = [&](bool condition, const char *what) {
+        ++checks;
+        if (!condition) {
+            ++failures;
+            std::printf("FAIL  %s\n", what);
+        } else {
+            std::printf("ok    %s\n", what);
+        }
+    };
+
+    check(present(bus) && hasDmaPort(bus), "the DMA window is present");
+    const unsigned n = 300, results = n - fir::Latency;
+    std::int16_t samples[n], coefficients[NumCoefficients], reference[results], got[results];
+    std::uint32_t x = 0x2468ace;
+    for (unsigned i = 0; i < n; ++i) {
+        x = x * 1664525u + 1013904223u;
+        samples[i] = static_cast<std::int16_t>(static_cast<int>((x >> 16) % 16001) - 8000);
+    }
+    for (unsigned i = 0; i < NumCoefficients; ++i) coefficients[i] = static_cast<std::int16_t>(static_cast<int>(i * 53) % 401 - 200);
+
+    // A change of owner and back resets the cores and the ports, and the filter gets its coefficients again.
+    auto freshFilter = [&]() {
+        setOwner(bus, Owner::An5165);
+        setOwner(bus, Owner::Linux);
+        return fir::loadCoefficients(bus, coefficients);
+    };
+
+    check(freshFilter() && fir::process(bus, samples, reference, n), "the registers give the filter's results for 300 samples");
+    check(freshFilter(), "the coefficients load again after a reset");
+    fir::run(bus, true);
+    for (unsigned i = 0; i < n; ++i) window.write(FirWindowOffset, static_cast<std::uint16_t>(samples[i]));
+    for (unsigned spin = 0; spin < 100000 && fir::outLevel(bus) < results; ++spin) {}
+    check(fir::outLevel(bus) == results, "300 samples written to the FIR window give 261 results");
+    unsigned wrong = 0;
+    for (unsigned i = 0; i < results; ++i) got[i] = static_cast<std::int16_t>(window.read(FirWindowOffset));
+    for (unsigned i = 0; i < results; ++i) wrong += got[i] != reference[i];
+    check(wrong == 0, "and the results read from the FIR window are the register path's results");
+    check(fir::outLevel(bus) == 0, "reading the window took every result");
+    check(!dmaPortError(bus) && (fir::irqStatus(bus) & (irq::SampleOverrun | irq::ResultUnderflow)) == 0, "the window flagged no error");
+
+    // An empty FIR returns 0 and sets RESULT_UNDERFLOW, as the register does.
+    check(window.read(FirWindowOffset) == 0 && (fir::irqStatus(bus) & irq::ResultUnderflow) != 0, "reading an empty FIR window returns 0 and sets RESULT_UNDERFLOW");
+    fir::clearIrqStatus(bus, irq::Sticky);
+
+    // The link.
+    if (hasStreamFft(bus)) {
+        check(freshFilter(), "the coefficients load before the link test");
+        setLink(bus, true);
+        check(link(bus), "the link turns on");
+        fir::run(bus, true);
+        for (unsigned i = 0; i < n; ++i) window.write(FirWindowOffset, static_cast<std::uint16_t>(samples[i]));
+        for (unsigned spin = 0; spin < 100000 && sfft::inLevel(bus) < results; ++spin) {}
+        check(sfft::inLevel(bus) == results && fir::outLevel(bus) == 0, "with the link on, the FIR's 261 results wait in the streaming FFT's sample FIFO");
+        check((sfft::irqStatus(bus) & irq::SampleOverrun) == 0, "and the streaming FFT flagged no overrun");
+        setLink(bus, false);
+        check(!link(bus), "the link turns off");
+        setOwner(bus, Owner::An5165);
+        setOwner(bus, Owner::Linux);
+        check(sfft::inLevel(bus) == 0, "a change of owner empties the streaming FFT's sample FIFO");
+    }
+
+    setOwner(bus, Owner::An5165);
+    std::printf("%d window checks, %d failed\n", checks, failures);
     return failures;
 }
 

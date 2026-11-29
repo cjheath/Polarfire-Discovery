@@ -54,6 +54,16 @@ module vendor_sim_tb;
     forever #10 pclk_i = ~pclk_i;
   end
 
+  // The DMA window is off in this simulation (DmaPort is 0): its inputs are 0 and its outputs unused.
+  logic        aclk_i = 1'b0, aresetn_i = 1'b0, awvalid_i = 1'b0, wlast_i = 1'b0, wvalid_i = 1'b0, bready_i = 1'b0, arvalid_i = 1'b0, rready_i = 1'b0;
+  logic [3:0]  awid_i = '0, arid_i = '0, wstrb_i = '0, bid_o, rid_o;
+  logic [13:0] awaddr_i = '0, araddr_i = '0;
+  logic [7:0]  awlen_i = '0, arlen_i = '0;
+  logic [2:0]  awsize_i = '0, arsize_i = '0;
+  logic [1:0]  awburst_i = '0, arburst_i = '0, bresp_o, rresp_o;
+  logic [31:0] wdata_i = '0, rdata_o;
+  logic        awready_o, wready_o, bvalid_o, arready_o, rlast_o, rvalid_o;
+
   PFSOC_DSP_SHARED_TOP #(.ClockHz(200_000_000), .FifoDepthLog2(10), .StreamFft(1'b1)) u_dut (.*);
 
   // --------------------------------------------------------------------------

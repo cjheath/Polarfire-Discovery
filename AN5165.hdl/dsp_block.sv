@@ -16,7 +16,8 @@
 
 module dsp_block #(
   parameter bit UartMux   = 1'b1,
-  parameter bit StreamFft = 1'b0
+  parameter bit StreamFft = 1'b0,
+  parameter bit DmaPort   = 1'b0
 ) (
   input  logic        PCLK,
   input  logic        PRESETN,
@@ -34,7 +35,56 @@ module dsp_block #(
   output logic        PAD_TX_O,         // FTDI channel D, away from the FPGA
   input  logic        MSS_TX_I,         // MMUART_0 transmit
   output logic        MSS_RX_O,         // MMUART_0 receive
-  output logic        IRQ_O
+  output logic        IRQ_O,
+
+  // The AXI4 slave window for the DMA controller (the interconnect's slave 2, at 0x6002_0000), on the FIC0 clock. Its signals not named in
+  // dsp_dma_port are unused. With DmaPort = 0 they do nothing.
+  input  logic        AXI_ACLK,
+  input  logic        AXI_ARESETN,
+  input  logic [8:0]   AXI_AWID,
+  input  logic [37:0]  AXI_AWADDR,
+  input  logic [7:0]   AXI_AWLEN,
+  input  logic [2:0]   AXI_AWSIZE,
+  input  logic [1:0]   AXI_AWBURST,
+  input  logic [1:0]   AXI_AWLOCK,
+  input  logic [3:0]   AXI_AWCACHE,
+  input  logic [2:0]   AXI_AWPROT,
+  input  logic [3:0]   AXI_AWQOS,
+  input  logic [3:0]   AXI_AWREGION,
+  input  logic [0:0]   AXI_AWUSER,
+  input  logic         AXI_AWVALID,
+  output logic         AXI_AWREADY,
+  input  logic [31:0]  AXI_WDATA,
+  input  logic [3:0]   AXI_WSTRB,
+  input  logic         AXI_WLAST,
+  input  logic [0:0]   AXI_WUSER,
+  input  logic         AXI_WVALID,
+  output logic         AXI_WREADY,
+  output logic [8:0]   AXI_BID,
+  output logic [1:0]   AXI_BRESP,
+  output logic [0:0]   AXI_BUSER,
+  output logic         AXI_BVALID,
+  input  logic         AXI_BREADY,
+  input  logic [8:0]   AXI_ARID,
+  input  logic [37:0]  AXI_ARADDR,
+  input  logic [7:0]   AXI_ARLEN,
+  input  logic [2:0]   AXI_ARSIZE,
+  input  logic [1:0]   AXI_ARBURST,
+  input  logic [1:0]   AXI_ARLOCK,
+  input  logic [3:0]   AXI_ARCACHE,
+  input  logic [2:0]   AXI_ARPROT,
+  input  logic [3:0]   AXI_ARQOS,
+  input  logic [3:0]   AXI_ARREGION,
+  input  logic [0:0]   AXI_ARUSER,
+  input  logic         AXI_ARVALID,
+  output logic         AXI_ARREADY,
+  output logic [8:0]   AXI_RID,
+  output logic [31:0]  AXI_RDATA,
+  output logic [1:0]   AXI_RRESP,
+  output logic         AXI_RLAST,
+  output logic [0:0]   AXI_RUSER,
+  output logic         AXI_RVALID,
+  input  logic         AXI_RREADY
 );
 
   // --------------------------------------------------------------------------
@@ -111,7 +161,14 @@ module dsp_block #(
   logic unused_address_bits;
   assign unused_address_bits = ^PADDR[31:8];
 
-  PFSOC_DSP_SHARED_TOP #(.ClockHz(200_000_000), .FifoDepthLog2(10), .StreamFft(StreamFft)) u_dsp (
+  // The window decodes address bits 13 to 0 only; the other AXI signals carry nothing that it uses.
+  assign AXI_BUSER = '0;
+  assign AXI_RUSER = '0;
+  logic unused_axi;
+  assign unused_axi = &{1'b0, AXI_AWADDR[37:14], AXI_ARADDR[37:14], AXI_AWLOCK, AXI_AWCACHE, AXI_AWPROT, AXI_AWQOS, AXI_AWREGION, AXI_AWUSER, AXI_WUSER,
+                        AXI_ARLOCK, AXI_ARCACHE, AXI_ARPROT, AXI_ARQOS, AXI_ARREGION, AXI_ARUSER};
+
+  PFSOC_DSP_SHARED_TOP #(.ClockHz(200_000_000), .FifoDepthLog2(10), .StreamFft(StreamFft), .DmaPort(DmaPort), .IdBits(9)) u_dsp (
     .clk_i                (clk),
     .slow_clk_i           (slow_clk),
     .rst_ni               (reset_nq),
@@ -121,6 +178,15 @@ module dsp_block #(
     .uart_tx_ready_i      (uart_tx_ready),
     .uart_tx_data_o       (uart_tx_data),
     .uart_write_strobe_no (uart_write_strobe_n),
+    .aclk_i               (AXI_ACLK),
+    .aresetn_i            (AXI_ARESETN),
+    .awid_i(AXI_AWID), .awaddr_i(AXI_AWADDR[13:0]), .awlen_i(AXI_AWLEN), .awsize_i(AXI_AWSIZE), .awburst_i(AXI_AWBURST),
+    .awvalid_i(AXI_AWVALID), .awready_o(AXI_AWREADY),
+    .wdata_i(AXI_WDATA), .wstrb_i(AXI_WSTRB), .wlast_i(AXI_WLAST), .wvalid_i(AXI_WVALID), .wready_o(AXI_WREADY),
+    .bid_o(AXI_BID), .bresp_o(AXI_BRESP), .bvalid_o(AXI_BVALID), .bready_i(AXI_BREADY),
+    .arid_i(AXI_ARID), .araddr_i(AXI_ARADDR[13:0]), .arlen_i(AXI_ARLEN), .arsize_i(AXI_ARSIZE), .arburst_i(AXI_ARBURST),
+    .arvalid_i(AXI_ARVALID), .arready_o(AXI_ARREADY),
+    .rid_o(AXI_RID), .rdata_o(AXI_RDATA), .rresp_o(AXI_RRESP), .rlast_o(AXI_RLAST), .rvalid_o(AXI_RVALID), .rready_i(AXI_RREADY),
     .pclk_i               (PCLK),
     .presetn_i            (PRESETN),
     .paddr_i              (PADDR[7:0]),

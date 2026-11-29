@@ -58,5 +58,9 @@ Board/build/
 /Apps/hub/hub.dtbo
 /Apps/dsp/dsp_owner
 /Apps/dsp/dsp_test
+/Apps/dsp/stream_frames
+/CoreIP/stream_capture/build_*/
+/Apps/dsp/dma_stream_test
 /Apps/dsp/dsp.dtbo
+/Apps/dsp/dsp_window.dtbo
 /Apps/dsp/vendor_sim/build

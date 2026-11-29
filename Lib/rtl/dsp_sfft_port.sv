@@ -17,12 +17,19 @@
 //    6 RESULT       read: take the oldest bin, in the same form, or 0 when there is none
 //    7 IRQ_STATUS   read: bit 0 OUT_WATERMARK, 1 IN_LOW (both follow their cause), 2 SAMPLE_OVERRUN, 3 RESULT_UNDERFLOW, 4 CORE_OVERFLOW
 //                   (the core's arithmetic overflow flag), 5 FRAME_DONE, 6 RESULT_LOST (a bin found the FIFO full: the port should
-//                   prevent it) (bits 2 to 6 stay set until written with a 1)
-//    8 IRQ_ENABLE   bits 6 to 0: which of the IRQ_STATUS bits raise irq_o
+//                   prevent it), 7 INPUT_CLIPPING, 8 OVERFLOW_HIGH (bits 2 to 8 stay set until written with a 1)
+//    8 IRQ_ENABLE   bits 8 to 0: which of the IRQ_STATUS bits raise irq_o
 //    9 OUT_WATERMARK  OUT_WATERMARK is set while OUT_LEVEL is at least this and this is not 0 (256 after reset: one frame)
 //   10 IN_WATERMARK   IN_LOW is set while IN_LEVEL is at most this (0 after reset)
 //   11 IN_FLIGHT      read: frames that the core has started and not yet put out
+//   12 STAT_CTRL, 13 STAT_INDEX, 14 STAT_DATA   the input and overflow counters (dsp_stats.sv documents them). COUNT0 counts samples that the port gives the core, COUNT1 those in which
+//                  the real or the imaginary part has an amplitude of at least THRESHOLD, COUNT2 frames of bins put out, COUNT3 frames put out with the core's OVFLOW_FLAG set (the core holds the flag
+//                  for the whole frame; with 16-bit samples its fixed scaling of 1/512 leaves it no overflow, so this stays 0), PEAK the largest amplitude of a part (0 to 32768). While
+//                  WINDOW_LOG2 is not 0, IRQ_STATUS bit 7 INPUT_CLIPPING is set at the end of a window of samples in which COUNT1 is above LIMIT1, and bit 8 OVERFLOW_HIGH when COUNT3 is above
+//                  LIMIT3 (a frame of bins leaves the core 548 clocks after its samples go in, so its count falls in a later window).
 //
+// While the FIR's link is on (the LINK register of dsp_access), the FIR's results queue as samples with a zero imaginary part, and a write to SAMPLE in the
+// clock of such a result is lost and sets SAMPLE_OVERRUN: write no samples while the link is on.
 // Queue samples in whole frames of 256. FLUSH empties both FIFOs: a frame that is half in the core gets zeros to finish, and the port
 // drops the bins of every frame that was in the core. A register access at one clock gives its result at the next.
 
@@ -40,6 +47,10 @@ module dsp_sfft_port #(
   input  logic [31:0] wdata_i,
   output logic [31:0] rdata_o,
   output logic        err_o,
+
+  input  logic        link_valid_i,   // a result from the FIR: queue it as a sample
+  input  logic [15:0] link_data_i,
+  output logic        link_space_o,   // the sample FIFO has room for 16 more samples
 
   output logic        start_o,
   output logic        inverse_o,
@@ -69,13 +80,16 @@ module dsp_sfft_port #(
   localparam logic [3:0]  WordOutWm     = 4'd9;
   localparam logic [3:0]  WordInWm      = 4'd10;
   localparam logic [3:0]  WordInFlight  = 4'd11;
+  localparam logic [3:0]  WordStatCtrl  = 4'd12;
+  localparam logic [3:0]  WordStatIndex = 4'd13;
+  localparam logic [3:0]  WordStatData  = 4'd14;
 
   logic        run_q;
   logic        inverse_q;
-  logic [6:0]  irq_enable_q;
+  logic [8:0]  irq_enable_q;
   logic [15:0] out_watermark_q;
   logic [15:0] in_watermark_q;
-  logic [4:0]  sticky_q;      // SAMPLE_OVERRUN, RESULT_UNDERFLOW, CORE_OVERFLOW, FRAME_DONE, RESULT_LOST
+  logic [6:0]  sticky_q;      // SAMPLE_OVERRUN, RESULT_UNDERFLOW, CORE_OVERFLOW, FRAME_DONE, RESULT_LOST, INPUT_CLIPPING, OVERFLOW_HIGH
   logic [15:0] frames_q;
 
   wire writing = sel_i && write_i;
@@ -94,7 +108,7 @@ module dsp_sfft_port #(
 
   sync_fifo #(.Width(32), .DepthLog2(FifoDepthLog2)) u_in (
     .clk_i, .rst_ni, .flush_i(flush_fifos),
-    .push_i(writing && (word_i == WordSample)), .push_data_i(wdata_i),
+    .push_i(link_valid_i || (writing && (word_i == WordSample))), .push_data_i(link_valid_i ? {16'd0, link_data_i} : wdata_i),
     .pop_i(sample_pop), .pop_data_o(in_data),
     .level_o(in_level), .empty_o(in_empty), .full_o(in_full), .push_dropped_o(in_drop), .pop_empty_o(unused_a));
 
@@ -112,6 +126,7 @@ module dsp_sfft_port #(
   logic [2:0] discard_q;        // frames whose bins to drop
   logic       sample_zero_q, start_q;
 
+  assign link_space_o = (in_level < (FifoDepthLog2 + 1)'(Depth - 16));
   wire active  = owned_i && run_q;
   wire room    = ((32'(out_level) + 32'(NumPoints) * (32'(in_flight_q) + 32'd1)) <= 32'(Depth));
   wire can_start = active && !sending_q && !restart_i && core_ready_i && (in_level >= (FifoDepthLog2 + 1)'(NumPoints)) && room
@@ -194,6 +209,37 @@ module dsp_sfft_port #(
     end
   end
 
+  // --- the counters ---
+  logic [31:0] stat_ctrl_rdata, stat_index_rdata, stat_data_rdata;
+  logic        stat_data_read_ok, stat_data_write_ok, stat_clip_high, stat_fault_high;
+  wire  [15:0] re_mag  = in_data[15] ? (~in_data[15:0] + 16'd1) : in_data[15:0];    // amplitudes of the sample that the FIFO gives, 0 to 32768
+  wire  [15:0] im_mag  = in_data[31] ? (~in_data[31:16] + 16'd1) : in_data[31:16];
+  logic        stat_fed_q;                                        // a sample left the input FIFO at the last clock
+  logic        stat_fed2_q;                                       // the one before it, with its amplitudes in re_mag_q and im_mag_q
+  logic [15:0] re_mag_q, im_mag_q;
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if (!rst_ni) begin
+      stat_fed_q  <= 1'b0;
+      stat_fed2_q <= 1'b0;
+      re_mag_q    <= '0;
+      im_mag_q    <= '0;
+    end else begin
+      stat_fed_q  <= sample_pop;
+      stat_fed2_q <= stat_fed_q;
+      re_mag_q    <= re_mag;
+      im_mag_q    <= im_mag;
+    end
+  end
+  wire  [15:0] sample_mag = (re_mag_q > im_mag_q) ? re_mag_q : im_mag_q;
+  dsp_stats u_stats (
+    .clk_i, .rst_ni, .restart_i,
+    .ctrl_write_i(writing && (word_i == WordStatCtrl)), .index_write_i(writing && (word_i == WordStatIndex)), .data_write_i(writing && (word_i == WordStatData)), .wdata_i,
+    .ctrl_rdata_o(stat_ctrl_rdata), .index_rdata_o(stat_index_rdata), .data_rdata_o(stat_data_rdata),
+    .data_read_ok_o(stat_data_read_ok), .data_write_ok_o(stat_data_write_ok),
+    .count_i({(frame_done_event && !dropping && core_overflow_i), (frame_done_event && !dropping), 1'b0, stat_fed2_q}),
+    .peak_valid_i(stat_fed2_q), .peak_i(sample_mag),
+    .clip_high_o(stat_clip_high), .fault_high_o(stat_fault_high));
+
   // --- registers ---
   logic [3:0] read_word_q;
   logic       read_empty_q;
@@ -203,9 +249,10 @@ module dsp_sfft_port #(
 
   wire out_wm_live = (out_watermark_q != 16'd0) && (16'(out_level) >= out_watermark_q);
   wire in_low_live = (16'(in_level) <= in_watermark_q);
-  wire [6:0] irq_status = {sticky_q[4], sticky_q[3:0], in_low_live, out_wm_live};
+  wire [8:0] irq_status = {sticky_q, in_low_live, out_wm_live};
 
-  wire [4:0] sticky_events = {out_drop, (frame_done_event && !dropping), core_overflow_i, (reading && (word_i == WordResult) && out_empty), in_drop};
+  wire [6:0] sticky_events = {stat_fault_high, stat_clip_high, out_drop, (frame_done_event && !dropping), core_overflow_i, (reading && (word_i == WordResult) && out_empty),
+                              in_drop || (link_valid_i && writing && (word_i == WordSample))};
   wire       sticky_clear  = writing && (word_i == WordIrqStat);
 
   assign irq_o = |(irq_status & irq_enable_q);
@@ -224,7 +271,8 @@ module dsp_sfft_port #(
     end else begin
       read_word_q  <= word_i;
       read_empty_q <= out_empty;
-      read_err_q   <= sel_i && ((word_i > WordInFlight)
+      read_err_q   <= sel_i && (((word_i > WordInFlight) && (word_i < WordStatCtrl)) || (word_i > WordStatData)
+                              || (writing && (word_i == WordStatData) && !stat_data_write_ok) || (reading && (word_i == WordStatData) && !stat_data_read_ok)
                               || (write_i && (word_i inside {WordStatus, WordInLevel, WordOutLevel, WordFrames, WordResult, WordInFlight}))
                               || (!write_i && (word_i == WordSample)));
       if (restart_i) begin
@@ -237,9 +285,9 @@ module dsp_sfft_port #(
           inverse_q <= wdata_i[2];
         end
         if (flush_request) sticky_q <= '0;
-        else sticky_q <= (sticky_clear ? (sticky_q & ~wdata_i[6:2]) : sticky_q) | sticky_events;
+        else sticky_q <= (sticky_clear ? (sticky_q & ~wdata_i[8:2]) : sticky_q) | sticky_events;
       end
-      if (writing && (word_i == WordIrqEn)) irq_enable_q    <= wdata_i[6:0];
+      if (writing && (word_i == WordIrqEn)) irq_enable_q    <= wdata_i[8:0];
       if (writing && (word_i == WordOutWm)) out_watermark_q <= wdata_i[15:0];
       if (writing && (word_i == WordInWm))  in_watermark_q  <= wdata_i[15:0];
     end
@@ -254,17 +302,20 @@ module dsp_sfft_port #(
       WordOutLevel: rdata_o = 32'(out_level);
       WordFrames:   rdata_o = {16'd0, frames_q};
       WordResult:   rdata_o = read_empty_q ? 32'd0 : out_data;
-      WordIrqStat:  rdata_o = {25'd0, irq_status};
-      WordIrqEn:    rdata_o = {25'd0, irq_enable_q};
+      WordIrqStat:  rdata_o = {23'd0, irq_status};
+      WordIrqEn:    rdata_o = {23'd0, irq_enable_q};
       WordOutWm:    rdata_o = {16'd0, out_watermark_q};
       WordInWm:     rdata_o = {16'd0, in_watermark_q};
       WordInFlight: rdata_o = {29'd0, in_flight_q};
+      WordStatCtrl:  rdata_o = stat_ctrl_rdata;
+      WordStatIndex: rdata_o = stat_index_rdata;
+      WordStatData:  rdata_o = stat_data_rdata;
       default:      rdata_o = '0;
     endcase
   end
 
   assign err_o = read_err_q;
 
-  wire unused_signals = &{1'b0, unused_a, unused_b};
+  wire unused_signals = &{1'b0, unused_a, unused_b, stat_data_read_ok, stat_data_write_ok};
 
 endmodule
