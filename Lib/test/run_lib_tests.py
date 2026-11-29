@@ -40,7 +40,7 @@ HEADER_BLOCKS = ["mikrobus_spi.sv", "mikrobus_i2c.sv", "mikrobus_uart.sv", "mikr
 HUB_REGS = ["hub_regs.sv"]
 HUB_BLOCK = ["dip_switch_reader.sv", "push_button_debouncer.sv", "hub_regs.sv", "hub_block.sv"]
 CDC_BLOCKS = ["sync_fifo.sv", "apb_cdc_bridge.sv"]
-DSP_BLOCKS = CDC_BLOCKS + ["dsp_fir_port.sv", "dsp_fft_port.sv", "dsp_sfft_port.sv", "dsp_access.sv"]
+DSP_BLOCKS = CDC_BLOCKS + ["dsp_stats.sv", "dsp_fir_port.sv", "dsp_fft_port.sv", "dsp_sfft_port.sv", "dsp_access.sv"]
 MODULES = IO_BLOCKS + PHY_BLOCKS + HEADER_BLOCKS + ["hub_regs.sv", "hub_block.sv"] + DSP_BLOCKS
 
 TESTS = {
