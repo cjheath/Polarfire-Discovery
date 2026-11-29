@@ -179,6 +179,54 @@ int main(int argc, char **argv)
         if (!streamed) break;   // the DMA controller may need a reboot
     }
 
+    // dsp::FftStream: blocks of frames through the streaming FFT, compared with the bins that the registers give for the same frames.
+    if (dsp::hasStreamFft(bus)) {
+        for (const unsigned frames : {1u, 3u}) {
+            constexpr unsigned Blocks = 12, N = dsp::FftPoints;
+            const unsigned pairs = Blocks + dsp::FftStream<UioBus>::Lag, block = frames * N, total = pairs * block;
+            std::vector<std::int16_t> re(total, 0), im(total, 0), refRe(total), refIm(total), binRe(block), binIm(block);
+            for (unsigned i = 0; i < Blocks * block; ++i) {
+                x = x * 1664525u + 1013904223u;
+                re[i] = static_cast<std::int16_t>(static_cast<int>((x >> 16) % 16001) - 8000);
+                x = x * 1664525u + 1013904223u;
+                im[i] = static_cast<std::int16_t>(static_cast<int>((x >> 16) % 16001) - 8000);
+            }
+            dsp::setOwner(bus, dsp::Owner::An5165);
+            dsp::setOwner(bus, dsp::Owner::Linux);
+            bool referenced = true;
+            for (unsigned f = 0; referenced && f < pairs * frames; ++f)
+                referenced = dsp::sfft::transform(bus, re.data() + f * N, im.data() + f * N, refRe.data() + f * N, refIm.data() + f * N, 1);
+            char what[96];
+            std::snprintf(what, sizeof what, "the registers give the bins of %u frames for the stream of %u frames a block", pairs * frames, frames);
+            check(referenced, what);
+            dsp::FftStream<UioBus> stream(bus, dma, buffer, DdrNonCached, frames);
+            bool streamed = stream.begin();
+            unsigned delivered = 0, wrong = 0;
+            auto take = [&]() {
+                const auto got = stream.collect(binRe.data(), binIm.data());
+                if (got == dsp::FftStream<UioBus>::Result::Ok) {
+                    for (unsigned i = 0; i < block; ++i) wrong += binRe[i] != refRe[delivered * block + i] || binIm[i] != refIm[delivered * block + i];
+                    ++delivered;
+                }
+                return got != dsp::FftStream<UioBus>::Result::Failed;
+            };
+            timespec t0, t1;
+            clock_gettime(CLOCK_MONOTONIC, &t0);
+            for (unsigned b = 0; streamed && b < pairs; ++b) {
+                streamed = stream.submit(re.data() + b * block, im.data() + b * block);
+                if (streamed && b >= 1) streamed = take();
+            }
+            if (streamed) streamed = take();
+            clock_gettime(CLOCK_MONOTONIC, &t1);
+            const double seconds = (t1.tv_sec - t0.tv_sec) + (t1.tv_nsec - t0.tv_nsec) * 1e-9;
+            std::snprintf(what, sizeof what, "the FFT stream runs %u blocks of %u frames without an error (error %d)", pairs, frames, static_cast<int>(stream.error()));
+            check(streamed, what);
+            check(delivered == Blocks && wrong == 0, "and every bin equals the registers' bin");
+            std::printf("      %u samples in %.2f ms: %.2f Msamples/s, %.0f us a block\n", total, seconds * 1e3, total / seconds * 1e-6, seconds / pairs * 1e6);
+            if (!streamed) break;
+        }
+    }
+
     dsp::setOwner(bus, dsp::Owner::An5165);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures == 0 ? 0 : 1;

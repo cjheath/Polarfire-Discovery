@@ -120,6 +120,7 @@ constexpr std::uint32_t InputClipping   = 1u << 6;   // FIR: a window of samples
 constexpr std::uint32_t ResultWrap      = 1u << 7;   // FIR: a window of samples had more wrapped results than LIMIT3
 constexpr std::uint32_t SfftInputClipping = 1u << 7; // streaming FFT: a window had more clipped samples than LIMIT1
 constexpr std::uint32_t SfftOverflowHigh  = 1u << 8; // streaming FFT: a window had more core overflows than LIMIT3
+constexpr std::uint32_t SfftResultLost    = 1u << 6; // streaming FFT: a bin found the FIFO full (the port prevents it)
 }  // namespace irq
 
 // The counters of a port that tell you how hard its input is driven (Lib/rtl/dsp_stats.sv): four counts, the largest amplitude, and a sequence number, in a snapshot that you take

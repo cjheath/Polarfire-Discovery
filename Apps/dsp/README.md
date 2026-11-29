@@ -87,7 +87,7 @@ The window and the link are checked in simulation: `make -C sim/dma_port` runs t
 (the window against the registers, the link, the FIR held back by a full FFT FIFO, and bus accesses that meet window accesses in the same clock). On the board, `dma_stream_test` runs the whole chain with the DMA controller: 1024 samples from DDR into the FIR window (about 150 microseconds), 986 results back out (about 90 microseconds, all equal to the
 registers' results), and, with the link on, the FIR's results into the real streaming FFT, whose three frames of bins differ from the transform by at most 1.0 counts.
 
-## Streaming with `dsp::Stream`
+## Streaming with `dsp::Stream` and `dsp::FftStream`
 
 `dsp_stream.hpp` runs the DMA controller for you: it sends blocks of samples from DDR into the FIR and takes the filter's results back to DDR, with descriptors 0 and 1 running together.
 You need a design with the DMA window and the counters (`DSP_DMA=yes`), the overlays loaded (`make load load-window`), and 8 KB of non-cached DDR, which `/dev/udmabuf-ddr-nc0` gives you
@@ -109,12 +109,20 @@ for (each block) { stream.submit(samples); stream.collect(results); }
 - **`submit()` and `collect()` wait for the data, not for the interrupts.** Two transfers that finish close together give one interrupt, so a pair is done when the controller reports no error, the last
   result word has reached DDR (the output buffer's last word holds a marker before the transfer starts), and the result FIFO holds exactly the results that the samples sent so far have produced.
   A sample that the window dropped therefore shows as a timeout, and `error()` returns `Timeout`, `Dma` (the controller reported an error: reboot the board, see above), `Window` (a port flagged an access) or `Usage`.
-- **How fast it goes.** On the board, 26 blocks of 64 samples run at 1.0 Msamples/s (64 microseconds a block), and 26 blocks of 336 at 2.16 Msamples/s (155 microseconds a block). Each pair costs about 50 microseconds
-  before its data moves, so a larger block is faster, and the FIFO depth limits it. Every result equals the one that the registers give.
+- **How fast it goes.** On the board, 26 blocks of 64 samples run at 1.0 Msamples/s (64 microseconds a block), and 26 blocks of 336 at 2.16 Msamples/s (155 microseconds a block). Every result equals the one that the registers give.
+  Most of that time is the processor: copying a block into the non-cached buffer and the results out costs about 0.3 microseconds a word (104 of the 155 microseconds at 336 samples). The DMA controller needs
+  about 45 microseconds a pair plus roughly 0.07 microseconds a word, so a stream whose samples come from the fabric and not from the processor could run at about 5 Msamples/s with 336-sample blocks.
+  A larger block is faster, and the depth of the FIFOs limits its size.
+
+`dsp::FftStream` does the same for the streaming FFT. A block is 1 to 3 whole frames of 256 complex samples (`MaxFrames` is 3), the buffer is 16 KB, and `Lag` is 1: the bins of a frame are all out a few
+microseconds after its last sample, before the next pair starts, so one block of zeros after your data gives you the last bins. `submit(re, im)` takes the real and imaginary parts (`im` may be null), and `collect(binRe, binIm)`
+returns the frames' bins in order, each in natural order. `begin(inverse)` turns the link off, empties the FIFOs, and sets the direction. The port starts a frame only when the output FIFO has room for it, so a block
+of 3 frames waits for the bins of the last block to leave without losing a sample: the input FIFO (1024 words) holds the frames that wait. On the board, 13 blocks of 1 frame and of 3 frames give every bin equal to the bin that
+the registers give, at 1.8 Msamples/s with 1 frame (141 microseconds a block) and 2.3 Msamples/s with 3 (335 microseconds a block, of which the processor's copying is 236).
 
 On the build machine, `make dma_stream_test` in this folder compiles the test, and `make run APP=dma_stream_test ARGS="/dev/uio2 /dev/uio1 1024" BOARD=root@<address>` copies it to the board and runs it
-(the board's own command is `/tmp/dma_stream_test /dev/uio2 /dev/uio1 1024`). Its last checks stream 26 blocks of 64 and of 336 samples through `dsp::Stream`.
-The stream covers the FIR; for the link, send the samples to the FIR window with `DmaController::copy` as `dma_stream_test` does.
+(the board's own command is `/tmp/dma_stream_test /dev/uio2 /dev/uio1 1024`). Its last checks stream 26 blocks of 64 and of 336 samples through `dsp::Stream`, and 13 blocks of 1 and of 3 frames through `dsp::FftStream`.
+The streams use one core each. For the link, send the samples to the FIR window with `DmaController::copy` as `dma_stream_test` does.
 
 ## Counting overflow and clipping
 
