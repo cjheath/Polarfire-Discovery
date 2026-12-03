@@ -30,6 +30,9 @@ def build_args() -> argparse.Namespace:
                    "serial driver (the URL needs the pyftdi package; --mock ignores this option)")
     p.add_argument("--filter", default="lowpass",
                    choices=["lowpass", "highpass", "bandpass", "bandstop"])
+    p.add_argument("--window", default="rectangle", choices=list(dsp.WINDOWS),
+                   help="window of the filter design: rectangle has the narrowest transition, "
+                        "hamming and blackman have a deeper stopband")
     p.add_argument("--fs", type=float, default=dsp.DEFAULT_SAMPLING_HZ, help="sampling frequency, Hz")
     p.add_argument("--low", type=float, default=10e6, help="low cutoff, Hz")
     p.add_argument("--high", type=float, default=20e6,
@@ -52,7 +55,7 @@ def main() -> int:
 
     log = (lambda msg: print(msg, file=sys.stderr)) if args.verbose else None
 
-    coeffs_f = dsp.design_filter(args.filter, args.fs, args.low, args.high)
+    coeffs_f = dsp.design_filter(args.filter, args.fs, args.low, args.high, window=args.window)
     samples_f = dsp.generate_signal(args.fs, N_SAMPLES, args.f1, args.f2, args.amplitude)
     coeffs_i16 = dsp.quantize(coeffs_f)
     samples_i16 = dsp.quantize(samples_f)

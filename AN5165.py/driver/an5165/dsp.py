@@ -66,27 +66,34 @@ N_TAPS = 2 * N_COEFFS - 1
 FIR_HISTORY_SPAN = PIPELINE_DELAY + N_TAPS - 1
 
 
+#: The window names design_filter() accepts, and the scipy window each one uses.
+WINDOWS = {"rectangle": "boxcar", "hamming": "hamming", "blackman": "blackman"}
+
+
 def design_filter(kind: str, fs: float, low_hz: float, high_hz: float | None = None,
-                   numtaps: int = N_TAPS) -> np.ndarray:
+                   numtaps: int = N_TAPS, window: str = "rectangle") -> np.ndarray:
     """Design a linear-phase FIR filter, mirroring the GUI's Filter Settings tab.
 
-    kind is one of "lowpass", "highpass", "bandpass" or "bandstop". The design
-    uses a rectangular (boxcar) window, which matches the GUI's default
-    "Rectangle" window setting. numtaps is the full symmetric filter length
-    (127 by default). The function returns the first N_COEFFS (64) taps, which
-    are one mirrored half and the center tap, because UART_IF.v reads only
-    those off the wire.
+    kind is one of "lowpass", "highpass", "bandpass" or "bandstop". window is one of WINDOWS: the
+    rectangle (the GUI's default) has the narrowest transition and the weakest stopband (about 30 dB
+    for the bands near an edge), and Hamming and Blackman trade a wider transition for a stopband
+    about 30 and 50 dB deeper. numtaps is the full symmetric filter length (127 by default). The
+    function returns the first N_COEFFS (64) taps, which are one mirrored half and the center tap,
+    because UART_IF.v reads only those off the wire. The passband gain is 1 for every window.
     """
+    if window not in WINDOWS:
+        raise ValueError(f"unknown window: {window!r} (use one of {', '.join(WINDOWS)})")
+    win = WINDOWS[window]
     nyq = fs / 2.0
     if kind == "lowpass":
-        taps = firwin(numtaps, low_hz / nyq, window="boxcar", pass_zero=True)
+        taps = firwin(numtaps, low_hz / nyq, window=win, pass_zero=True)
     elif kind == "highpass":
-        taps = firwin(numtaps, low_hz / nyq, window="boxcar", pass_zero=False)
+        taps = firwin(numtaps, low_hz / nyq, window=win, pass_zero=False)
     elif kind in ("bandpass", "bandstop"):
         if high_hz is None:
             raise ValueError(f"{kind} filter requires high_hz")
         pass_zero = kind == "bandstop"
-        taps = firwin(numtaps, [low_hz / nyq, high_hz / nyq], window="boxcar", pass_zero=pass_zero)
+        taps = firwin(numtaps, [low_hz / nyq, high_hz / nyq], window=win, pass_zero=pass_zero)
     else:
         raise ValueError(f"unknown filter kind: {kind!r}")
     return taps[:N_COEFFS]
@@ -161,6 +168,34 @@ def fft_spectrum(fft_re_i16: np.ndarray, fft_im_i16: np.ndarray, fs: float):
     half = N_FFT // 2 + 1
     freqs = np.arange(half) * (fs / N_FFT)
     return freqs, np.abs(bins[:half])
+
+
+def spectrum_dbfs(x_i16: np.ndarray, fs: float):
+    """Return (freqs_hz, level_dbfs) of N_FFT consecutive samples, in dB below the amplitude of a full-scale sine.
+
+    The levels match fft_spectrum_dbfs(), so you can plot an input and an output on one axis. A sine
+    of amplitude 32768 reads 0 dB, and levels below -120 dB read -120 dB.
+    """
+    x = np.asarray(x_i16, dtype=np.float64)
+    if x.shape != (N_FFT,):
+        raise ValueError(f"x must have shape ({N_FFT},), got {x.shape}")
+    amplitude = 2.0 * np.abs(np.fft.rfft(x)) / N_FFT
+    return np.arange(N_FFT // 2 + 1) * (fs / N_FFT), _dbfs(amplitude)
+
+
+def fft_spectrum_dbfs(fir_out_i16: np.ndarray, fft_re_i16: np.ndarray, fft_im_i16: np.ndarray, fs: float):
+    """Return (freqs_hz, level_dbfs) for the board's FFT of fir_out, on the scale of spectrum_dbfs().
+
+    The FFT scales its output down by 2**n, and the model gives n from fir_out, which the board
+    returns, so the levels are absolute and not relative to the largest bin.
+    """
+    _, _, n_scaled = reference_fft(fir_out_i16)
+    freqs, magnitude = fft_spectrum(fft_re_i16, fft_im_i16, fs)
+    return freqs, _dbfs(2.0 * magnitude * 2.0**n_scaled / N_FFT)
+
+
+def _dbfs(amplitude: np.ndarray) -> np.ndarray:
+    return np.maximum(20.0 * np.log10(np.maximum(amplitude, 1e-12) / 32768.0), -120.0)
 
 
 def quantize(x: np.ndarray, scale: int = SCALE) -> np.ndarray:

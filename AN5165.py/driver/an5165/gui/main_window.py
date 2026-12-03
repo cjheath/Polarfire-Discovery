@@ -147,11 +147,11 @@ class MainWindow(QMainWindow):
         self.connect_requested.emit(port)
 
     def _on_start_clicked(self) -> None:
-        coeffs = self.filter_tab.get_quantized()
-        samples = self.input_tab.get_quantized()
+        # Start designs the filter and the signal from the settings on screen, so a run never uses an earlier design.
+        coeffs = self.filter_tab.generate()
+        samples = self.input_tab.generate()
         if coeffs is None or samples is None:
-            self._show_error("Generate a filter and a signal before starting a run.")
-            return
+            return  # the tab that failed has shown its error
         self._last_coeffs = coeffs
         self._last_samples = samples
         self.start_btn.setEnabled(False)
@@ -177,7 +177,7 @@ class MainWindow(QMainWindow):
     def _on_run_finished(self, fir_out, fft_re, fft_im) -> None:
         self.start_btn.setEnabled(True)
         self._set_status(self._current_port_label(), str(BAUD), "Connected")
-        self.output_tab.update_result(fir_out, fft_re, fft_im)
+        self.output_tab.update_result(fir_out, fft_re, fft_im, self._last_samples)
         if self._last_coeffs is not None and self._last_samples is not None:
             self.text_viewer_tab.update_values(
                 self._last_coeffs, self._last_samples, fir_out, fft_re, fft_im

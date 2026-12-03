@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 from .. import dsp
 from ..protocol import N_SAMPLES
 from .clock import SamplingClock
+from .plotting import show_curve
 
 
 class FilterInputTab(QWidget):
@@ -41,7 +42,7 @@ class FilterInputTab(QWidget):
         self.amplitude.setValue(0.25)
 
         self.generate_btn = QPushButton("Generate Signal")
-        self.generate_btn.clicked.connect(self._on_generate)
+        self.generate_btn.clicked.connect(lambda: self.generate())
 
         form = QFormLayout()
         form.addRow(f"Number of Samples: {N_SAMPLES}", QLabel())  # fixed by the wire protocol
@@ -68,7 +69,8 @@ class FilterInputTab(QWidget):
 
         clock.changed.connect(self._redraw_spectrum)
 
-    def _on_generate(self) -> None:
+    def generate(self) -> np.ndarray | None:
+        """Make the signal from the current settings, draw it, and return its quantized samples (None after an error)."""
         fs = self._clock.hz
         f1 = self.f1_mhz.value() * 1e6
         f2 = self.f2_mhz.value() * 1e6
@@ -79,25 +81,24 @@ class FilterInputTab(QWidget):
             samples_i16 = dsp.quantize(samples_f)
         except ValueError as exc:
             self.error.emit(str(exc))
-            return
+            return None
 
         self._samples_f = samples_f
         self._samples_i16 = samples_i16
 
-        self.time_plot.clear()
-        self.time_plot.plot(np.arange(N_SAMPLES), samples_i16.astype(np.float64), pen="c")
+        show_curve(self.time_plot, np.arange(N_SAMPLES), samples_i16.astype(np.float64), pen="c")
 
         self._redraw_spectrum()
 
         self.generated.emit()
+        return samples_i16
 
     def _redraw_spectrum(self) -> None:
         """Draw the generated signal's spectrum against Hz at the current clock."""
         if self._samples_f is None:
             return
         freqs, mag = dsp.fft_magnitude(self._samples_f, self._clock.hz)
-        self.fft_plot.clear()
-        self.fft_plot.plot(freqs, mag, pen="y")
+        show_curve(self.fft_plot, freqs, mag, pen="y")
 
     def get_quantized(self) -> np.ndarray | None:
         """Return the 1024 quantized int16 samples, or None before you generate a signal."""

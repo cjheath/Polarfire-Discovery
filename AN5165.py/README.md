@@ -100,6 +100,7 @@ QT_QPA_PLATFORM=offscreen pytest AN5165.py/driver/tests -v
 ```
 python cli.py [-h] [--mock] [--port PORT]
               [--filter {lowpass,highpass,bandpass,bandstop}]
+              [--window {rectangle,hamming,blackman}]
               [--fs FS] [--low LOW] [--high HIGH]
               [--f1 F1] [--f2 F2] [--amplitude AMPLITUDE]
 ```
@@ -109,6 +110,7 @@ python cli.py [-h] [--mock] [--port PORT]
 | `--mock` | off | Runs against an in-process mock FPGA (`an5165.mock_fpga`) instead of a real serial port, so no hardware is needed. |
 | `--port PORT` | — | Names the serial device, for example `/dev/ttyACM0`. It is **required unless you give `--mock`**, and `--mock` overrides it. |
 | `--filter {lowpass,highpass,bandpass,bandstop}` | `lowpass` | Chooses the filter type to design (as in the Filter Settings tab of the original GUI). |
+| `--window {rectangle,hamming,blackman}` | `rectangle` | Chooses the window of the filter design. The rectangle has the narrowest transition and the weakest stopband (the default 10 to 20 MHz bandpass lets a 5 MHz tone through 30 dB down). Hamming and Blackman widen the transition and deepen the stopband (58 and 78 dB down at 5 MHz). The Filter Window box of the GUI offers the same three. |
 | `--fs FS` | `200e6` | Sets the sampling frequency in Hz. |
 | `--low LOW` | `10e6` | Sets the low cutoff frequency in Hz, which every filter type uses. |
 | `--high HIGH` | `20e6` | Sets the high cutoff frequency in Hz. `bandpass` and `bandstop` **require it** and raise an error without it. |
@@ -195,17 +197,22 @@ tabs that follow the layout of the original demo GUI:
 2. The **Filter Input** tab chooses two test-tone frequencies and an amplitude. The **Generate Signal**
    button updates the time-domain signal and its local FFT preview at once, also without the hardware.
 3. The **Filter Output** tab stays empty until you run against a link (see the workflow below). Then
-   it shows the returned FIR output and its FFT magnitude against frequency in Hz, from 0 to half the
-   sampling clock. The hardware returns its FFT bins rotated by one, and the plot puts them back in
-   order.
+   it shows the returned FIR output and its FFT against frequency in Hz, from 0 to half the sampling
+   clock, with the input drawn in grey behind the output. The time plot uses one amplitude axis for
+   both, and the spectrum is in dB below full scale for both (a fixed -120 to 0 dB axis), so the
+   attenuation of the filter shows as the gap between the curves, and a line above the plot gives the
+   peak of the input, the peak of the output and their ratio in dB. The hardware returns its FFT
+   bins rotated by one, and the plot puts them back in order. It also scales the FFT down by a power
+   of two that it does not return, and the tab recovers that power from the output samples with the
+   bit-exact model, so the levels are absolute.
 4. The **Text Viewer** tab is a table with four columns of raw values (coefficients, input samples,
    output samples and output FFT magnitude), and it fills after a run.
 
 The **Sampling clock** box in the top bar is the only clock setting. Filter and signal design use it,
 and every plot against frequency (the filter response, the input spectrum and the output spectrum)
 uses it for its Hz axis. If you change it after you generate a filter or signal, the existing data
-stays as it is and the axes redraw at the new clock, and you press **Generate** again to design for
-the new clock. The default is `dsp.DEFAULT_SAMPLING_HZ` (200 MHz), the same as `--fs` in the CLI. The
+stays as it is and the axes redraw at the new clock. **Start** designs the filter and the signal again
+from the settings on screen, so a run always uses the clock and settings that you see. The default is `dsp.DEFAULT_SAMPLING_HZ` (200 MHz), the same as `--fs` in the CLI. The
 real clock of the board is unconfirmed (see `../AN5165.hdl/DemoHardware.md` section 2).
 
 The workflow follows the order of the original GUI:
@@ -217,9 +224,9 @@ The workflow follows the order of the original GUI:
 2. Click **Connect**. The status bar at the bottom changes from `None | None | Disconnected` to
    `<port> | 115200 | Connected`, or an error dialog appears if the connection fails. The button then
    reads **Disconnect**, and a second click closes the link.
-3. Go to **Filter Setting** and click **Generate Filter**.
-4. Go to **Filter Input** and click **Generate Signal**. A run needs both steps done at least once.
-5. Click **Start**. The button sends the current coefficients and signal over the link, and the
+3. Go to **Filter Setting** and choose a filter. **Generate Filter** previews it, which is optional.
+4. Go to **Filter Input** and choose the tones. **Generate Signal** previews them, which is optional.
+5. Click **Start**. The button designs the filter and the signal from the current settings, sends them over the link, and the
    **Filter Output** and **Text Viewer** tabs fill when the result comes back. **Start** is disabled
    while a run is in flight and while the GUI is disconnected.
 

@@ -67,7 +67,7 @@ def test_filter_response_follows_the_clock(qtbot):
     tab = FilterSettingTab(clock)
     qtbot.addWidget(tab)
     assert not hasattr(tab, "fs_mhz")
-    tab._on_generate()
+    tab.generate()
     before = plotted_x(tab.response_plot)[-1]
     coefficients = tab.get_quantized().copy()
 
@@ -82,7 +82,7 @@ def test_input_spectrum_follows_the_clock(qtbot):
     tab = FilterInputTab(clock)
     qtbot.addWidget(tab)
     assert not hasattr(tab, "fs_mhz")
-    tab._on_generate()
+    tab.generate()
     assert plotted_x(tab.fft_plot)[-1] == pytest.approx(100e6)
 
     clock.set_hz(250e6)

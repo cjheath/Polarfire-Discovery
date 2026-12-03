@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 from .. import dsp
 from ..protocol import N_COEFFS
 from .clock import SamplingClock
+from .plotting import show_curve
 
 _BANDED_KINDS = ("bandpass", "bandstop")
 
@@ -39,13 +40,13 @@ class FilterSettingTab(QWidget):
         self.filter_type.currentTextChanged.connect(self._update_high_enabled)
 
         self.filter_window = QComboBox()
-        self.filter_window.addItems(["Rectangle"])  # only window design_filter() supports
+        self.filter_window.addItems([name.capitalize() for name in dsp.WINDOWS])
 
         self.low_mhz = _mhz_spinbox(10.0)
         self.high_mhz = _mhz_spinbox(20.0)
 
         self.generate_btn = QPushButton("Generate Filter")
-        self.generate_btn.clicked.connect(self._on_generate)
+        self.generate_btn.clicked.connect(lambda: self.generate())
 
         form = QFormLayout()
         form.addRow("Filter Type:", self.filter_type)
@@ -76,37 +77,36 @@ class FilterSettingTab(QWidget):
     def _update_high_enabled(self, kind: str) -> None:
         self.high_mhz.setEnabled(kind in _BANDED_KINDS)
 
-    def _on_generate(self) -> None:
+    def generate(self) -> np.ndarray | None:
+        """Design the filter from the current settings, draw it, and return its quantized coefficients (None after an error)."""
         kind = self.filter_type.currentText()
         fs = self._clock.hz
         low = self.low_mhz.value() * 1e6
         high = self.high_mhz.value() * 1e6 if kind in _BANDED_KINDS else None
         try:
-            coeffs_f = dsp.design_filter(kind, fs, low, high)
+            coeffs_f = dsp.design_filter(kind, fs, low, high, window=self.filter_window.currentText().lower())
             coeffs_i16 = dsp.quantize(coeffs_f)
         except ValueError as exc:
             self.error.emit(str(exc))
-            return
+            return None
 
         self._coeffs_f = coeffs_f
         self._coeffs_i16 = coeffs_i16
 
         self._redraw_response()
 
-        self.coeff_plot.clear()
-        self.coeff_plot.plot(
-            np.arange(N_COEFFS), coeffs_i16.astype(np.float64), pen="y", symbol="o", symbolSize=4
-        )
+        show_curve(self.coeff_plot, np.arange(N_COEFFS), coeffs_i16.astype(np.float64),
+                   pen="y", symbol="o", symbolSize=4)
 
         self.generated.emit()
+        return coeffs_i16
 
     def _redraw_response(self) -> None:
         """Draw the generated filter's response against Hz at the current clock."""
         if self._coeffs_f is None:
             return
         freqs, mag_db = dsp.frequency_response(self._coeffs_f, self._clock.hz)
-        self.response_plot.clear()
-        self.response_plot.plot(freqs, mag_db, pen="c")
+        show_curve(self.response_plot, freqs, mag_db, pen="c")
 
     def get_quantized(self) -> np.ndarray | None:
         """Return the N_COEFFS quantized int16 coefficients, or None before you generate a filter."""

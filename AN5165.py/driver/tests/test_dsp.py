@@ -174,3 +174,45 @@ def test_frequency_response_scales_with_the_clock():
     freqs_250, db_250 = dsp.frequency_response(taps, 250e6)
     assert freqs_250 == pytest.approx(freqs_200 * 1.25)
     assert np.array_equal(db_200, db_250)
+
+
+def test_spectrum_levels_are_absolute_and_agree_between_input_and_output():
+    fs = 200e6
+    n = np.arange(256)
+    tone = np.round(16384 * np.sin(2 * np.pi * 32 * n / 256)).astype(np.int16)   # on a bin, half of full scale
+    freqs, level = dsp.spectrum_dbfs(tone, fs)
+    assert freqs[32] == pytest.approx(25e6) and level[32] == pytest.approx(-6.02, abs=0.05)
+
+    # An identity filter (centre tap 1.0) passes a tone unchanged, so the FFT of the output must read what the input reads.
+    coeffs = np.zeros(dsp.N_COEFFS, dtype=np.int16)
+    coeffs[-1] = dsp.SCALE
+    samples = np.zeros(dsp.N_SAMPLES, dtype=np.int16)
+    samples[:] = np.tile(tone, 4)
+    fir, re, im, _ = dsp.reference_fir_fft(coeffs, samples)
+    out_freqs, out_level = dsp.fft_spectrum_dbfs(fir, re, im, fs)
+    in_freqs, in_level = dsp.spectrum_dbfs(fir[dsp.FFT_INPUT_SLICE], fs)
+    assert np.allclose(out_level[in_level > -60], in_level[in_level > -60], atol=0.5)
+
+
+@pytest.mark.parametrize("window, deepest_gain_db_at_5mhz", [("rectangle", -25), ("hamming", -50), ("blackman", -70)])
+def test_windows_deepen_the_stopband_and_keep_unity_passband(window, deepest_gain_db_at_5mhz):
+    taps = dsp.design_filter("bandpass", 200e6, 10e6, 20e6, window=window)
+    freqs, magnitude_db = dsp.frequency_response(taps, 200e6, n=4096)
+    at = lambda hz: magnitude_db[np.argmin(np.abs(freqs - hz))]
+    assert at(15e6) == pytest.approx(0.0, abs=0.2)                 # passband gain 1 for every window
+    assert at(5e6) < deepest_gain_db_at_5mhz
+    assert at(50e6) < deepest_gain_db_at_5mhz
+
+
+def test_unknown_window_is_an_error():
+    with pytest.raises(ValueError, match="unknown window"):
+        dsp.design_filter("lowpass", 200e6, 10e6, window="kaiser")
+
+
+@pytest.mark.parametrize("window", list(dsp.WINDOWS))
+def test_every_window_quantizes_and_runs_through_the_model(window):
+    for kind in ("lowpass", "highpass", "bandpass", "bandstop"):
+        c = dsp.quantize(dsp.design_filter(kind, 200e6, 10e6, 30e6, window=window))
+        s = dsp.quantize(dsp.generate_signal(200e6, N_SAMPLES, 5e6, 50e6, 0.25))
+        fir, re, im, _ = dsp.reference_fir_fft(c, s)
+        assert fir.shape == (N_FIR_OUT,) and np.abs(fir).max() < 20000
