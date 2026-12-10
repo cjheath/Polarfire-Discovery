@@ -125,7 +125,6 @@ Two targets download them for you, and git ignores what they fetch:
 - `make fetch` in `Board/` downloads the Discovery Kit's user guide, schematic and other manuals, and
   Microchip's reference design for the kit.
 
-## Local files
+## LICENSE
 
-`HANDOFF.md` records the state of the work for whoever continues it, and
-`AN5165.py/ReverseEngineering.txt` is a progress log. Git does not track either file.
+MIT License. Read the LICENSE file.
